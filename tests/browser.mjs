@@ -148,15 +148,17 @@ const flows = {
   },
   async 'what to expect, about the satellite, 320px'() {
     const { ctx, page } = await open({ viewport: { width: 320, height: 640 }, serviceWorkers: 'block' }, seeded({ presets: [], favs: [27607, 59051, 43017], minEl: 0 }));
+    const plainSat = (await (await fetch(`${base}data/rest.json`)).json()).sats.at(-1)[0]; // any satellite without radio data
     // Fixed facts, so that a data refresh can't change what is checked.
     await page.route('**/data/core.json', async (r) => {
       const j = await (await r.fetch()).json(); const by = (n) => j.sats.find((s) => s.n === n);
       Object.assign(by(27607), { la: '2002-12-20', co: 'SA', web: 'https://www.example.org/so50', hd: { at: '2026-12-30', l: [[436795000, '2026-12-29', 'FM', 'https://example.org/w.png', 'https://example.org/a.ogg']] } });
+      j.sats.push({ n: 99001, s: 'MYSTERY', sid: 'X', st: 'in orbit', tx: [] });
       Object.assign(by(59051), { hd: { at: '2026-12-30', from: '2026-12-01', l: [] } }); for (const k of ['la', 'co', 'web', 'hd']) delete by(43017)[k];
       for (const x of by(27607).tx) x.ob = x.f === 436795000 ? [60, 40] : undefined; for (const x of by(43017).tx) delete x.ob;
       await r.fulfill({ json: j });
     });
-    await page.route('**/data/history.json', (r) => r.fulfill({ json: { format: 1, fetchedAt: '2026-12-30T00:00:00Z', sats: {
+    await page.route('**/data/history.json', (r) => r.fulfill({ json: { format: 1, fetchedAt: '2026-12-30T00:00:00Z', names: ['SpaceX'], more: { [plainSat]: ['COM', 'B', 0, '2019-11-11'] }, sats: {
       27607: { ds: 'Saudi Arabian amateur radio satellite', for: ['COM'], use: 'C', op: ['King Abdul Aziz City for Science and Technology'], ld: '2002-12-20', lv: 'Dnepr', site: 'Baikonur', end: '2008~', os: 'work', kg: 15, dim: [0.2, 0.2, 0.2], wiki: { t: 'Saudi-OSCAR 50', x: 'A story about it.' },
         img: { src: 'https://upload.wikimedia.org/test.png', w: 500, h: 300, page: 'https://commons.wikimedia.org/wiki/File:Test.png', by: 'Ana Test', lic: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0', cap: 'The satellite before launch' } },
       59051: { for: ['MET'], img: { src: 'https://upload.wikimedia.org/gone.png', w: 500, h: 300, page: 'https://commons.wikimedia.org/wiki/File:Gone.png', by: 'X', lic: 'CC0' } } } } }));
@@ -167,9 +169,12 @@ const flows = {
     for (const x of ['FM voice repeater', 'On 436\\.79', '10-minute timer', 'People talking', '29 Dec 2026|Dec 29, 2026', '60 of 100']) assert.match(text, new RegExp(x), x);
     assert.equal(await box.getByRole('link', { name: 'Listen to it' }).getAttribute('href'), 'https://example.org/a.ogg'); assert.equal(await box.getByRole('link', { name: 'See its waterfall' }).getAttribute('href'), 'https://example.org/w.png'); await fits(page, 'pass'); await shot(page, '18-expect-pass', true);
     await box.getByRole('link', { name: 'More about SO-50' }).click(); await page.getByRole('heading', { name: 'About this satellite' }).waitFor(); await page.getByText('A story about it.').waitFor(); await page.locator('.story summary').click(); text = await page.locator('main').innerText();
-    for (const x of ['Saudi Arabian amateur radio satellite', 'Communications', 'King Abdul Aziz', 'Government, civil', 'Launched from Baikonur. Rocket: Dnepr', 'About 2008', 'Latest signal confirmed', 'The satellite before launch', 'Ana Test', 'CC BY 4.0', '15 kg', 'example.org', 'once around every']) assert.ok(text.includes(x), x); for (const [n, u] of [['CC BY-SA 4.0', 'by-sa/4.0'], ['CC BY 4.0', 'by/4.0']]) assert.ok((await page.locator('.story a[rel~=license]', { hasText: n }).first().getAttribute('href')).includes(u), n); assert.equal(await page.locator('.story').getByRole('link', { name: 'GCAT' }).count(), 1);
+    for (const x of ['Saudi Arabian amateur radio satellite', "What it's used for", 'Lets radio amateurs talk', 'King Abdul Aziz', 'Government, civil', 'Launched from Baikonur. Rocket: Dnepr', 'About 2008', 'Latest signal confirmed', 'The satellite before launch', 'Ana Test', 'CC BY 4.0', '15 kg', 'example.org', 'once around every']) assert.ok(text.includes(x), x); for (const [n, u] of [['CC BY-SA 4.0', 'by-sa/4.0'], ['CC BY 4.0', 'by/4.0']]) assert.ok((await page.locator('.story a[rel~=license]', { hasText: n }).first().getAttribute('href')).includes(u), n); assert.equal(await page.locator('.story').getByRole('link', { name: 'GCAT' }).count(), 1);
     assert.ok(await page.locator('.photo img').evaluate((i) => i.complete && i.naturalWidth > 0), 'the photo is shown'); await fits(page, 'satellite'); await shot(page, '19-about', true);
     await page.goto(`${base}#/sat/59051`); await box.getByText('No confirmed SatNOGS recording on this frequency since', { exact: false }).waitFor(); await page.locator('.photo').waitFor({ state: 'detached' });
+    await page.goto(`${base}#/sats`); await page.getByRole('searchbox').fill('27607'); await page.locator('.sat .p-use', { hasText: 'Communications' }).waitFor(); await fits(page, 'satellite list'); await shot(page, '20-uses');
+    // Not in the main list, a hint from its group only, and nothing at all.
+    for (const [n, x] of [[plainSat, 'Passes on radio signals'], [40069, 'Going by its group'], [99001, 'Not known. None of the sources']]) { await page.goto(`${base}#/sat/${n}`); await page.locator('.usebox', { hasText: x }).waitFor(); }
     // Nothing known: say so, and leave out empty facts.
     await page.goto(`${base}#/sat/43017`); await box.getByText("This satellite's recordings haven't been looked up", { exact: false }).waitFor(); assert.ok(!/Launched|Country|undefined|NaN/.test(await page.locator('main').innerText()));
     page.errors = page.errors.filter((e) => !/registration blocked by Playwright|ERR_FAILED/.test(e));

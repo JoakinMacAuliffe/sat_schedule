@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { table, vague, orgNames, codes, shorten, isAbout, photo, plain, STATUS, sharesName, siteName, rocketName } from '../tools/history.mjs';
-import { factsOf, timeline, yearsSince } from '../site/js/facts.js';
+import { table, vague, orgNames, codes, shorten, isAbout, photo, plain, STATUS, sharesName, nameIndex, siteName, rocketName } from '../tools/history.mjs';
+import { factsOf, entryOf, purposeOf, timeline, yearsSince } from '../site/js/facts.js';
 
 const text = JSON.parse(fs.readFileSync(new URL('../site/i18n/en.json', import.meta.url)));
 
@@ -18,9 +18,20 @@ test('articles are cut at a sentence, and names alone are not trusted', () => {
   assert.ok(isAbout({ extract: 'X is a weather satellite launched in 2023.' }, '2023')); assert.ok(!isAbout({ extract: 'X is a weather satellite launched in 2009.' }, '2023')); assert.ok(!isAbout({ extract: 'Thea is a Titaness. In 2023 ...' }, '2023')); assert.ok(!isAbout(undefined, '2023')); assert.ok(!isAbout({ extract: 'a satellite' }, ''));
 });
 test('a wrong number in Wikidata is noticed, and places and rockets get their usual names', () => {
-  assert.ok(!sharesName(['ICEYE-X64', 'ICEYE'], ['Pandora', 'Pandora (spacecraft)'])); assert.ok(sharesName(['SAUDISAT 1C', 'SO-50', 'Saudi-OSCAR-50'], ['Saudi-OSCAR 50'])); assert.ok(!sharesName(['Z-Sat'], [undefined, '']));
+  assert.ok(!sharesName(['ICEYE-X64', 'ICEYE'], ['Pandora', 'Pandora (spacecraft)'])); assert.ok(sharesName(['SAUDISAT 1C', 'SO-50', 'Saudi-OSCAR-50'], ['Saudi-OSCAR 50'])); assert.ok(sharesName(['TURKSAT 4B'], ['Türksat 4B'])); assert.ok(!sharesName(['Z-Sat'], [undefined, '']));
   assert.deepEqual([siteName('GIK-1', 'x'), siteName('ZZ', 'Elsewhere'), siteName('ZZ')], ['Plesetsk, Russia', 'Elsewhere', '']);
   assert.deepEqual([rocketName('Chang Zheng 4B', 'CZ-4'), rocketName('Delta 7920-10C', 'Delta 2'), rocketName('Soyuz-2-1B', 'Soyuz'), rocketName('Falcon 9', 'Falcon 9')], ['Long March 4B', 'Delta 2', 'Soyuz-2.1b', 'Falcon 9']);
+});
+test('temporary numbers are found by name, unless two satellites share it', () => {
+  const a = { Name: 'MOCI', PLName: 'MOCI', AltNames: '-' }; const b = { Name: 'Twin', AltNames: 'X1' }; const c = { Name: 'TWIN', AltNames: '' }; const i = nameIndex([a, b, c]);
+  assert.equal(i.get('moci'), a); assert.equal(i.get('twin'), null); assert.equal(i.get('x1'), undefined);
+});
+test('every satellite gets a purpose, a marked hint, or an honest unknown', () => {
+  assert.deepEqual(purposeOf({}, { for: ['MET'] }, ['amateur']), { codes: ['MET'], sure: true, ham: true });
+  assert.deepEqual(purposeOf({}, { for: ['COM'], use: 'B' }), { codes: ['COM'], sure: true, ham: false }); assert.ok(purposeOf({ tx: [{ sv: 'Amateur' }] }, { for: ['COM'], use: 'A' }).ham);
+  assert.deepEqual(purposeOf({}, {}, ['gnss']), { codes: ['NAV'], sure: false, ham: false }); assert.deepEqual(purposeOf({ tx: [{ sv: 'Amateur' }] }, {}).codes, ['HAM']); assert.deepEqual(purposeOf({}, {}).codes, []);
+  const h = { sats: { 1: { for: ['SCI'] } }, more: { 2: ['COM', 'B', 0, '2020-01-07'], 3: ['', '', 1, ''] }, names: ['SpaceX', ''] };
+  assert.deepEqual(entryOf(h, 1), { for: ['SCI'] }); assert.deepEqual(entryOf(h, 2), { for: ['COM'], use: 'B', op: ['SpaceX'], ld: '2020-01-07' }); assert.deepEqual(entryOf(h, 3), {}); assert.equal(entryOf(h, 9), undefined); assert.equal(entryOf(null, 1), undefined);
 });
 test('photos need a stated licence, a Wikimedia address and a credit without markup', () => {
   const p = (o, m) => ({ imageinfo: [{ thumburl: 'https://upload.wikimedia.org/a.jpg?utm=1', thumbwidth: 5, thumbheight: 4, mime: 'image/jpeg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:A.jpg', extmetadata: { LicenseShortName: { value: 'CC BY 4.0' }, Artist: { value: '<a href="x">Ana &amp; Bo</a>' }, ...m }, ...o }] });
@@ -41,5 +52,5 @@ test('facts marked as wrong are hidden, and Wikidata operators step in', () => {
 test('every code and timeline event has its text', () => {
   const doc = 'AST BIO CAL COM EDU EOSCI EW GEOD IMG IMG-R INF MET MET-RO MGRAV MISC NAV PLAN RB RV SCI SIG SS TARG TECH WEAPON'.split(' '); // all of GCAT's categories
   const src = fs.readFileSync(new URL('../site/js/facts.js', import.meta.url), 'utf8');
-  for (const k of [...doc.map((c) => `for.${c}`), ...'ABCD'.split('').map((c) => `use.${c}`), ...Object.values(STATUS).map((c) => `os.${c}`), ...[...src.matchAll(/'(story\.\w+)'/g)].map((m) => m[1])]) assert.ok(text[k], k);
+  for (const k of [...doc.map((c) => `for.${c}`), ...[...doc, 'HAM'].map((c) => `for.${c}.what`), 'for.HAM', ...'ABCD'.split('').map((c) => `use.${c}`), ...Object.values(STATUS).map((c) => `os.${c}`), ...[...src.matchAll(/'(story\.\w+)'/g)].map((m) => m[1])]) assert.ok(text[k], k);
 });

@@ -97,6 +97,7 @@ nav a[aria-current] { color: var(--text); font-weight: 700; border-top-color: va
 .links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; } .links a, .more { display: inline-block; padding: .55rem 0; }
 
 /* Purpose and history */
+.use { display: block; margin: .3rem 0; } .usebox { background: var(--panel); border-radius: 14px; padding: .8rem 1rem; margin: .8rem 0; overflow: hidden; } .story .usebox h3 { margin: 0 0 .2rem; clear: none; } .p-use { font-weight: 700; }
 .story > p { margin: .6rem 0; } .lead { font-size: 1.15rem; font-weight: 700; } .story h3 { margin: 1.2rem 0 .5rem; font-size: 1rem; }
 .photo { margin: 0 0 1rem; } .photo-a { display: block; background: var(--panel); border-radius: 14px; overflow: hidden; } .photo img { display: block; width: 100%; height: auto; max-height: 22rem; object-fit: contain; } .photo figcaption { margin-top: .4rem; } .photo .cap { display: block; }
 /* Red light only, and dim, so a photo doesn't spoil night vision. */

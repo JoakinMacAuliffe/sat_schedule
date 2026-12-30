@@ -6,12 +6,12 @@
 // source fails, the previous copy is kept whole.
 import fs from 'node:fs/promises';
 import net from 'node:net';
-import { table, vague, orgNames, codes, shorten, isAbout, photo, STATUS, same, sharesName, siteName, rocketName } from './history.mjs';
+import { table, vague, orgNames, codes, shorten, isAbout, photo, STATUS, same, sharesName, nameIndex, siteName, rocketName } from './history.mjs';
 
 net.setDefaultAutoSelectFamilyAttemptTimeout(5000);
 const DATA = new URL('../site/data/', import.meta.url);
 const UA = 'sat-schedule-snapshot/1.0';
-const FORMAT = 1; // raise it when new fields are added
+const FORMAT = 2; // raise it when new fields are added
 const MAX_AGE_H = 7 * 24;
 const GCAT = 'https://planet4589.org/space/gcat/tsv';
 const arg = (name) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : null; };
@@ -49,7 +49,7 @@ async function pages(host, titles, size, params) {
   return out;
 }
 
-async function build(core, before, config) {
+async function build(core, rest, before, config) {
   const [sat1, sat2, pay1, pay2, orgList, launchList, siteList, lvList] = await Promise.all(['cat/satcat', 'cat/satcat100k', 'cat/psatcat', 'cat/psatcat100k', 'tables/orgs', 'launch/launch', 'tables/sites', 'tables/lv'].map(gcat));
   const [items, props, named, labels] = await Promise.all([
     sparql('SELECT ?s ?n ?c ?links ?ar ?ds ?im ?web WHERE { {?s wdt:P377 ?n} UNION {?s wdt:P247 ?c} ?s wikibase:sitelinks ?links. OPTIONAL{?s wdt:P18 ?im} OPTIONAL{?s wdt:P856 ?web} OPTIONAL{?ar schema:about ?s; schema:isPartOf <https://en.wikipedia.org/>} OPTIONAL{?s schema:description ?ds. FILTER(LANG(?ds)="en")} }'),
@@ -77,9 +77,15 @@ async function build(core, before, config) {
   const titleOf = (x) => decodeURIComponent(x.ar.split('/wiki/')[1]).replaceAll('_', ' ');
   const byName = new Map(); for (const x of named) for (const k of [titleOf(x), x.l || '']) if (same(k).length > 3) byName.set(same(k), x);
 
+  const payloads = nameIndex([...cat.values()].filter((x) => pay.has(x.JCAT)));
+  const byAnyName = (s) => {
+    const hit = [s.s, s.c, ...(s.alt || '').split(',')].map((x) => payloads.get(same(x))).find(Boolean);
+    return hit && (!s.la || Math.abs(Number(s.la.slice(0, 4)) - Number(hit.LDate.slice(0, 4))) <= 1) ? hit : null;
+  };
+
   const out = {}; const want = new Map(); const files = new Map(); const guess = []; const doubt = [];
   for (const s of core) {
-    const r = cat.get(s.n); const p = r && pay.get(r.JCAT); const l = r && launches.get(r.Launch_Tag); const e = {};
+    const r = cat.get(s.n) || byAnyName(s); const p = r && pay.get(r.JCAT); const l = r && launches.get(r.Launch_Tag); const e = {};
     const text = (k, v) => { if (Array.isArray(v) ? v.length : v && v !== '-') e[k] = v; };
     if (r) {
       text('cos', r.Piece); text('ld', vague(r.LDate)); text('op', orgNames(r.Owner, orgs)); text('mk', orgNames(r.Manufacturer, orgs)); text('bus', r.Bus.replace(/\?$/, ''));
@@ -130,22 +136,33 @@ async function build(core, before, config) {
   for (const [n, f] of files) { const ph = photo(info.get(f)); if (ph) out[n].img = ph; }
   console.log(`history: articles found by name only: ${found.join('; ')}`);
   console.log(`history: dropped, no name in common: ${doubt.map(([x, w]) => `${x.n} ${x.s || x.c} / ${labelsOf.get(w.s)?.[0]}`).join('; ')}`);
-  return out;
+  // The rest of the catalogue has no radio data, so it only gets the essentials: [purpose, use, operator, launch].
+  const names = []; const at = new Map(); const more = {};
+  for (const [n] of rest) {
+    const r = cat.get(n); const p = r && pay.get(r.JCAT); if (!p) continue;
+    const op = orgNames(r.Owner, orgs).join(', '); if (!at.has(op)) { at.set(op, names.length); names.push(op); }
+    more[n] = [codes(p.Category).join('/'), codes(p.Class).join(''), at.get(op), vague(r.LDate)];
+  }
+  return { sats: out, more, names };
 }
 
+const { sats: rest } = await readJson(new URL('rest.json', DATA));
 const { sats: core } = await readJson(new URL('core.json', DATA));
 const olds = [];
 if (arg('--prev')) { try { olds.push(await (await get(new URL('data/history.json', arg('--prev')).href)).json()); } catch (e) { console.warn('No live history:', e.message); } }
 try { olds.push(await readJson(new URL('history.json', DATA))); } catch { /* first run */ }
+const HOUR = 3600e3; const ageOf = (x) => Date.now() - Date.parse(x.fetchedAt);
 const old = olds.sort((a, b) => b.fetchedAt.localeCompare(a.fetchedAt))[0];
 let result = old;
-if (old?.format === FORMAT && Date.now() - Date.parse(old.fetchedAt) < MAX_AGE_H * 3600e3 && !process.argv.includes('--force')) console.log('history: previous copy is recent enough, not fetching');
+// New satellites don't have to wait a week, but this runs once a day at most.
+const fresh = old && core.filter((s) => !old.sats[s.n]).length;
+if (old?.format === FORMAT && ageOf(old) < (fresh ? 22 : MAX_AGE_H) * HOUR && !process.argv.includes('--force')) console.log('history: previous copy is recent enough, not fetching');
 else {
-  try { result = { format: FORMAT, fetchedAt: new Date().toISOString(), sats: await build(core, old?.sats, await readJson(new URL('../site/config/satellites.json', import.meta.url))) }; } catch (e) {
+  try { result = { format: FORMAT, fetchedAt: new Date().toISOString(), ...await build(core, rest, old?.sats, await readJson(new URL('../site/config/satellites.json', import.meta.url))) }; } catch (e) {
     console.warn(`::warning::history: ${e.message}`);
     result = old || { format: 0, fetchedAt: new Date(0).toISOString(), sats: {} };
   }
 }
 await fs.writeFile(new URL('history.json', DATA), JSON.stringify(result));
 const all = Object.values(result.sats); const has = (k) => all.filter((x) => x[k] !== undefined).length;
-console.log(result.fetchedAt, { satellites: all.length, purpose: has('for'), operator: has('op'), launch: has('lv'), article: has('wiki'), photo: has('img') });
+console.log(result.fetchedAt, { satellites: all.length, purpose: has('for'), operator: has('op'), launch: has('lv'), article: has('wiki'), photo: has('img'), others: Object.keys(result.more || {}).length });

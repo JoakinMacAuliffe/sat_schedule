@@ -16,7 +16,7 @@ turn on sync.
   shift and antenna advice. Each value says where it came from, and you can replace any of them.
 - **What to expect:** what kind of signal it is, how it sounds, what you get from it, and when SatNOGS
   stations last heard it, with that recording to listen to.
-- **Purpose and history:** each satellite's page has a photo, a short story, who runs it, a timeline from
+- **Purpose and history:** what each satellite is used for, in the list and on its page, with a photo, a short story, who runs it, a timeline from
   launch to its latest confirmed signal, and details such as its size and maker, where the sources have them.
 - **Unknown values:** if the data doesn't support a value, the page says "Unknown".
 
@@ -48,7 +48,9 @@ them and the next run carries on. Going through all of them, about 160, takes ar
 `tools/fetch-history.mjs` matches satellites to Wikidata by catalogue number and international number. An
 article found only by name is used if its text says it's about a satellite and gives the right launch year.
 A match by
-number is dropped if the satellite and the Wikidata entry have no name in common. Wikipedia allows about ten anonymous requests a minute, so the weekly run takes a few minutes.
+number is dropped if the satellite and the Wikidata entry have no name in common. Satellites without radio data only get
+their purpose, operator and launch. Wikipedia allows about ten anonymous requests a minute, so the weekly run takes several minutes. New satellites
+don't have to wait for it: they start an extra run, at most once a day.
 
 If a source fails, the previous copy is published again and the page shows its real age.
 

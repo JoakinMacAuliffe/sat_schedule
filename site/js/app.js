@@ -9,7 +9,8 @@ import { settings, canReceive, centre, rangesCover } from './radio.js';
 import { nameOf, otherNames, matchText, warningOf, eventAt, orderTx, pickTx } from './overrides.js';
 import { antennaAdvice } from './advice.js';
 import { kindName, lastHeard, expectBox } from './info.js';
-import { storyBox, brief } from './story.js';
+import { storyBox, summary, useOf } from './story.js';
+import { entryOf } from './facts.js';
 import { skyPlot, dopplerPlot } from './plots.js';
 import { licence, GCAT, h, fill, time, day, stamp, span, ago, num, mhz, width, rateText, deg, compass, field, select, check } from './ui.js';
 
@@ -88,7 +89,7 @@ const known = (s) => { const w = warningOf(s); return w && h('ul', { class: 'war
 const knownShort = (s) => { const w = warningOf(s); return w && h('span', { class: 'p-warn' }, `${t('level.warn')} ${w.text}`); };
 /** Something made from the satellite's history, which may still have to load. */
 function withHistory(s, tag, make) {
-  const el = h(tag, {}); const draw = () => fill(el, make(db.history?.sats[s.n], db.history?.fetchedAt));
+  const el = h(tag, {}); const draw = () => fill(el, make(entryOf(db.history, s.n), db.history?.fetchedAt));
   draw(); if (!db.history) loadHistory().then(draw).catch(() => {});
   return el;
 }
@@ -227,7 +228,7 @@ function passView([n, at]) {
   const age = (now() - epochMs(s.gp)) / 86400e3;
   tick = () => sky?.setNow(live(p) ? look(rec, obs, now()) : null);
   const out = [back, h('header', { class: 'title' }, h('h1', {}, nameOf(s)), star(s)),
-    h('p', { class: 'sub' }, h('a', { href: `#/sat/${s.n}` }, t('sat.number', { n: s.n })), otherNames(s).map((x) => `, ${x}`)), withHistory(s, 'p', (x) => brief(s, x)), known(s)];
+    h('p', { class: 'sub' }, h('a', { href: `#/sat/${s.n}` }, t('sat.number', { n: s.n })), otherNames(s).map((x) => `, ${x}`)), withHistory(s, 'p', (x, at) => summary(s, x, at)), known(s)];
   if (p.always) out.push(h('p', {}, t('always.at', { az: bearing(p.azAos) }), `, ${t('p.elevation')} ${deg(p.maxEl)}`));
   else {
     const o = overlaps(p);
@@ -299,8 +300,8 @@ function matches() {
 }
 function satRow(s) {
   const best = s.tx?.length ? orderTx(s, env(), now()) : [];
-  const act = best.filter((x) => x.on);
-  return h('li', { class: 'sat' }, star(s), h('a', { href: `#/sat/${s.n}` }, h('strong', {}, nameOf(s)), h('span', {}, [s.n, ...otherNames(s)].join(', ')),
+  const act = best.filter((x) => x.on); const use = useOf(s, entryOf(db.history, s.n));
+  return h('li', { class: 'sat' }, star(s), h('a', { href: `#/sat/${s.n}` }, h('strong', {}, nameOf(s)), h('span', {}, [s.n, ...otherNames(s)].join(', ')), use && h('span', { class: 'p-use' }, use),
     h('span', {}, act.length ? `${act.slice(0, 2).map((x) => `${mhz(centre(x))} ${x.m}`).join(', ')}${act.length > 2 ? ` ${t('sats.more', { n: act.length - 2 })}` : ''}` : t(best.length ? 'sats.offOnly' : 'tx.none')),
     act.length > 0 && h('span', { class: 'p-kind' }, kindName(act[0])), knownShort(s), !s.gp && h('span', { class: 'p-no' }, t('sat.noOrbit'))));
 }
@@ -317,6 +318,7 @@ function satsView() {
   for (const s of db.sats) for (const x of s.tx || []) if (x.m) modes[modeGroup(x.m)] = (modes[modeGroup(x.m)] || 0) + 1;
   const cats = db.cats.filter((_, i) => db.sats.some((s) => s.cat?.includes(i)));
   const inp = h('input', { type: 'search', value: q.text, placeholder: t('sats.placeholder'), 'aria-label': t('sats.search'), oninput: () => set({ text: inp.value }) });
+  if (!db.history) loadHistory().then(() => { if (list.isConnected) draw(); }).catch(() => {});
   if (!db.restLoaded) loadRest().then(() => { if (list.isConnected) draw(); }).catch(() => { restFailed = true; draw(); });
   draw();
   return [h('h1', {}, t('sats.title')),

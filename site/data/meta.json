@@ -1,15 +1,15 @@
 {
  "format": 2,
- "generatedAt": "2026-12-30T05:54:26.858Z",
+ "generatedAt": "2026-12-30T06:28:31.996Z",
  "counts": {
-  "core": 1801,
-  "rest": 15600
+  "core": 2573,
+  "rest": 14828
  },
  "sources": {
   "gp": {
    "name": "CelesTrak",
    "url": "https://celestrak.org/NORAD/elements/",
-   "fetchedAt": "2026-12-30T04:17:08.171Z"
+   "fetchedAt": "2026-12-30T06:28:31.978Z"
   },
   "tx": {
    "name": "SatNOGS DB",

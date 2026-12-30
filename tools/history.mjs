@@ -35,13 +35,23 @@ export function shorten(text, max = 600) {
 /** Is this article, found only by name, really about this satellite? It must say so and give the launch year. */
 export const isAbout = (page, year) => !!year && /satellite|spacecraft|cubesat|space station|space telescope|space observatory/i.test((page?.extract || '').slice(0, 400)) && page.extract.includes(year);
 
-/** Lower case, letters and digits only, for comparing names. */
-export const same = (x) => (x || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+/** Lower case, letters and digits only, no accents, for comparing names. */
+export const same = (x) => (x || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 /** Numbers in Wikidata are sometimes wrong, so one of the satellite's names must also appear there. */
 export const sharesName = (names, texts) => {
   const all = texts.map(same).filter((x) => x.length > 2);
   return names.map(same).filter((x) => x.length > 2).some((n) => all.some((x) => x.includes(n) || n.includes(x)));
 };
+
+/**
+ * GCAT rows by name, for satellites that SatNOGS lists under a temporary number. Names used by more than
+ * one satellite are left out, because they can't tell which one it is.
+ */
+export function nameIndex(rows) {
+  const m = new Map();
+  for (const r of rows) for (const k of new Set([r.Name, r.PLName, ...(r.AltNames || '').split(',')].map(same))) if (k.length > 3) m.set(k, m.has(k) && m.get(k) !== r ? null : r);
+  return m;
+}
 
 // GCAT gives official names in the local language; these are the usual English ones.
 const SITES = {

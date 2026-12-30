@@ -2,10 +2,11 @@
 // Facts come from data/history.json and the snapshot. Anything the sources don't have is left out.
 import { t, lang, known } from './i18n.js';
 import { h, num, licence, GCAT } from './ui.js';
+import { db } from './data.js';
 import { nameOf, historyOf, omitOf } from './overrides.js';
 import { orbitOf } from './expect.js';
 import { kindName } from './info.js';
-import { factsOf, timeline, yearsSince } from './facts.js';
+import { factsOf, purposeOf, timeline, yearsSince } from './facts.js';
 
 const link = (url, text) => h('a', { href: url, rel: 'noopener' }, text);
 const en = (...x) => h('span', { lang: 'en' }, ...x); // the sources write in English
@@ -21,13 +22,22 @@ function country(codes) {
   const names = new Intl.DisplayNames(lang, { type: 'region' });
   return codes.split(',').map((c) => { try { return names.of(c.trim()); } catch { return c.trim(); } }).filter(Boolean).join(', ');
 }
-const purposes = (f) => (f.for || []).filter((c) => known(`for.${c}`)).map((c) => t(`for.${c}`)).join(', ');
+const purpose = (sat, f) => { const p = purposeOf(sat, f, (sat.cat || []).map((i) => db.cats[i])); return { ...p, codes: p.codes.filter((c) => known(`for.${c}`)) }; };
+const short = (p) => p.codes.map((c) => t(`for.${c}`)).join(', ');
+/** Plain sentences on what it does, or that nobody says. */
+const what = (p) => (p.codes.length ? p.codes.map((c) => t(c === 'COM' && p.ham ? 'for.COM.ham' : `for.${c}.what`)).join(' ') : t('story.unknown'));
 
-/** One line on what the satellite is, or null. */
+/** A few words for the lists, or null while nothing is known. */
+export const useOf = (sat, hist) => short(purpose(sat, factsOf(sat, hist, omitOf(sat)))) || null;
+
+/** One line on what the satellite is, if somebody described it, or null. */
 export function brief(sat, hist) {
   const f = factsOf(sat, hist, omitOf(sat));
-  return f.ds ? en(cap(f.ds)) : purposes(f) ? `${t('story.purpose')}: ${purposes(f)}` : null;
+  return f.ds ? en(cap(f.ds)) : null;
 }
+
+/** The same, with what it's used for: the start of a pass page. */
+export const summary = (sat, hist, collected) => [brief(sat, hist), collected && h('span', { class: 'use' }, h('b', {}, `${t('story.usedFor')}: `), what(purpose(sat, factsOf(sat, hist, omitOf(sat)))))];
 
 function figure(img, name) {
   const el = h('figure', { class: 'photo' },
@@ -40,12 +50,11 @@ const facts = (rows, cls = '') => h('dl', { class: `facts ${cls}` }, rows.filter
 
 /** The whole section for the satellite page. `hist` is its entry in history.json, if there is one. */
 export function storyBox(sat, hist, collected) {
-  const f = factsOf(sat, hist, omitOf(sat)); const own = historyOf(sat); const name = nameOf(sat); const line = brief(sat, hist);
+  const f = factsOf(sat, hist, omitOf(sat)); const own = historyOf(sat); const name = nameOf(sat); const line = brief(sat, hist); const p = purpose(sat, f);
   const o = sat.gp && orbitOf(sat.gp); const ten = (x) => num(Math.round(x / 10) * 10); const years = f.ld && yearsSince(f.ld);
   const events = timeline(sat, f);
   const kinds = [...new Set((sat.tx || []).filter((x) => x.on).map(kindName))];
   const main = [
-    f.for && f.ds && [t('story.purpose'), purposes(f)],
     f.op && [t('story.operator'), en(f.op.slice(0, 6).join(', ')), f.use && h('span', { class: 'hint' }, [...f.use].filter((c) => known(`use.${c}`)).map((c) => t(`use.${c}`)).join(', '))],
     (f.co || f.st) && [t('about.country'), f.co ? country(f.co) : en(f.st)],
     known(`os.${f.os}`) && [t('story.status'), t(`os.${f.os}`), h('span', { class: 'hint' }, t('story.statusBy'))],
@@ -63,10 +72,10 @@ export function storyBox(sat, hist, collected) {
     f.cos && [t('story.cospar'), f.cos],
   ].filter(Boolean);
   const web = sat.web || f.web;
-  if (!line && !main.length && !more.length && !events.length && !own) return null;
   return h('section', { class: 'story' }, h('h2', {}, t('about.title')),
     f.img && figure(f.img, name),
     line && h('p', { class: 'lead' }, line),
+    (collected || p.codes.length > 0) && h('div', { class: 'usebox' }, h('h3', {}, t('story.usedFor')), h('p', {}, what(p)), !p.sure && p.codes.length > 0 && h('p', { class: 'hint' }, t('story.fromGroup'))),
     own ? h('p', {}, en(own.text), ' ', link(own.source, t('source')))
       : f.wiki && [h('p', {}, en(f.wiki.x)), h('p', { class: 'hint' }, link(`https://en.wikipedia.org/wiki/${encodeURIComponent(f.wiki.t.replaceAll(' ', '_'))}`, t('story.wiki')), ' ', t('story.wikiLicence'), ' ', licence('CC BY-SA 4.0'), '.')],
     facts(main, 'pair'),
