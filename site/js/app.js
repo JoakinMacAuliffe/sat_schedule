@@ -8,6 +8,7 @@ import { toSatrec, observer, look, track, epochMs, sunElevation, light, doppler 
 import { settings, canReceive, centre, rangesCover } from './radio.js';
 import { nameOf, otherNames, matchText, warningOf, eventAt, orderTx, pickTx } from './overrides.js';
 import { antennaAdvice } from './advice.js';
+import { kindName, lastHeard, expectBox, aboutBox } from './info.js';
 import { skyPlot, dopplerPlot } from './plots.js';
 import { h, time, day, stamp, span, ago, num, mhz, width, rateText, deg, compass, field, select, check } from './ui.js';
 
@@ -114,7 +115,7 @@ function hero(p) {
       h('p', { class: 'count' }, h('span', { class: 'count-l' }, t(on ? 'next.ends' : 'next.starts')), ' ', until(on ? p.los : p.aos)),
       h('dl', { class: 'three' }, [['start', p.aos, 0, p.azAos], ['peak', p.tca, p.maxEl, p.azTca], ['end', p.los, 0, p.azLos]].map(([k, ms, el, az]) => h('div', {}, h('dt', {}, t(`p.${k}`)), h('dd', {}, h('b', {}, time(ms)), h('span', {}, k === 'peak' ? `${deg(el)} ${compass(az)}` : compass(az)))))),
       h('p', { class: 'sub' }, `${day(p.aos)}, ${t(`light.${lightOf(p)}`)}`),
-      pl ? h('p', { class: 'sub strong' }, `${mhz(pl.freq.v)}, ${pl.mode.v || t('unknown')}`) : h('p', { class: 'sub' }, t('tx.none')),
+      pl ? h('p', { class: 'sub strong' }, `${mhz(pl.freq.v)}, ${pl.mode.v || t('unknown')}`, h('br'), kindName(pl.tx)) : h('p', { class: 'sub' }, t('tx.none')),
       known(s),
       bad.length ? h('ul', { class: 'warns' }, bad.map(warning)) : null,
       h('a', { class: 'btn', href: href(p) }, t('next.open'))),
@@ -127,6 +128,7 @@ function passRow(p) {
   return h('li', {}, h('a', { class: `pass${live(p) ? ' live' : ''}`, href: href(p) },
     h('span', { class: 'p-time' }, h('b', {}, time(p.aos)), h('span', {}, time(p.los))),
     h('span', { class: 'p-main' }, h('strong', {}, nameOf(s)),
+      tx && h('span', { class: 'p-kind' }, kindName(tx)),
       h('span', {}, `${dirs(p)}, ${t(`light.${l}`).toLowerCase()}`),
       h('span', {}, live(p) ? [t('next.ends'), ' ', until(p.los)] : [t('next.starts'), ' ', until(p.aos)]),
       o.length > 0 && h('span', { class: 'p-over' }, t(o.length > 1 ? 'p.overlapsMore' : 'p.overlaps', { name: nameOf(db.byId.get(o[0].n)), n: o.length - 1 })),
@@ -231,6 +233,7 @@ function passView([n, at]) {
       h('div', { class: 'hero-sky' }, sky, h('p', { class: 'hint' }, t(adv.arms && pl ? 'sky.noteArms' : 'sky.note')))));
     if (o.length) out.push(h('h2', {}, t('p.overlapTitle')), h('ul', { class: 'plain' }, o.map((q) => h('li', {}, h('a', { href: href(q) }, nameOf(db.byId.get(q.n))), `, ${time(q.aos)}–${time(q.los)}, ${deg(q.maxEl)}`))));
   }
+  if (pl) out.push(expectBox(s, pl.tx, { light: lightOf(p), more: true }));
   out.push(h('h2', {}, t('set.title')));
   if (!pl) out.push(h('p', { class: 'empty' }, t('tx.noneLong')));
   else {
@@ -291,7 +294,7 @@ function satRow(s) {
   const act = best.filter((x) => x.on);
   return h('li', { class: 'sat' }, star(s), h('a', { href: `#/sat/${s.n}` }, h('strong', {}, nameOf(s)), h('span', {}, [s.n, ...otherNames(s)].join(', ')),
     h('span', {}, act.length ? `${act.slice(0, 2).map((x) => `${mhz(centre(x))} ${x.m}`).join(', ')}${act.length > 2 ? ` ${t('sats.more', { n: act.length - 2 })}` : ''}` : t(best.length ? 'sats.offOnly' : 'tx.none')),
-    knownShort(s), !s.gp && h('span', { class: 'p-no' }, t('sat.noOrbit'))));
+    act.length > 0 && h('span', { class: 'p-kind' }, kindName(act[0])), knownShort(s), !s.gp && h('span', { class: 'p-no' }, t('sat.noOrbit'))));
 }
 function satsView() {
   const list = h('ul', { class: 'sats' }); const count = h('p', { class: 'hint', role: 'status' }); const more = h('div', {}); let restFailed = false;
@@ -336,8 +339,9 @@ function satView([n]) {
   const txs = s.tx?.length ? orderTx(s, env(), now()) : [];
   return [back, h('header', { class: 'title' }, h('h1', {}, nameOf(s)), star(s)),
     h('p', { class: 'sub' }, [...new Set([t('sat.number', { n: s.n }), ...otherNames(s), ...(s.alt || '').split(', ')])].filter((x) => x && x !== nameOf(s)).join(', ')), known(s),
+    txs.length > 0 && expectBox(s, txs[0]), aboutBox(s),
     h('h2', {}, t('sat.passes')), box,
-    h('h2', {}, t('sat.tx')), txs.length ? [h('p', { class: 'hint' }, t('warn.active')), h('ul', { class: 'txs' }, txs.map((x) => h('li', { class: x.on ? '' : 'off' }, h('b', {}, x.hi ? `${mhz(x.f)} – ${mhz(x.hi)}` : mhz(centre(x))), h('span', {}, [x.m || t('unknown'), x.b && t('tx.baud', { b: num(x.b) }), t(x.on ? 'tx.on' : 'tx.off')].filter(Boolean).join(', ')), h('span', {}, x.d), h('span', { class: 'hint' }, t('tx.updated', { date: x.up || '?' })))))] : h('p', { class: 'hint' }, t('tx.noneLong')),
+    h('h2', {}, t('sat.tx')), txs.length ? [h('p', { class: 'hint' }, t('warn.active')), h('ul', { class: 'txs' }, txs.map((x) => h('li', { class: x.on ? '' : 'off' }, h('b', {}, x.hi ? `${mhz(x.f)} – ${mhz(x.hi)}` : mhz(centre(x))), h('span', {}, [x.m || t('unknown'), x.b && t('tx.baud', { b: num(x.b) }), t(x.on ? 'tx.on' : 'tx.off')].filter(Boolean).join(', ')), h('span', { class: 'p-kind' }, kindName(x)), h('span', {}, x.d), x.on && lastHeard(s, x) && h('span', { class: 'hint' }, lastHeard(s, x)), h('span', { class: 'hint' }, t('tx.updated', { date: x.up || '?' })))))] : h('p', { class: 'hint' }, t('tx.noneLong')),
     h('footer', { class: 'data' }, s.gp && h('p', {}, t('data.epoch', { age: ago(epochMs(s.gp)) })), s.sid && h('p', {}, h('a', { href: `https://db.satnogs.org/satellite/${encodeURIComponent(s.sid)}` }, t('sat.db'))))];
 }
 
@@ -384,7 +388,7 @@ function settingsView() {
     STEPS.slice(0, 4).map((k) => h('section', { class: 'panel' }, h('h2', {}, t(`step.${k}`)), editors[k](changed))),
     h('section', { class: 'panel' }, h('h2', {}, t('sync.title')), form = syncForm(sync)),
     h('section', { class: 'panel' }, h('h2', {}, t('data.title')),
-      h('table', { class: 'tab' }, h('tbody', {}, [['data.orbitsRow', 'gp'], ['data.radioRow', 'tx']].map(([k, id]) => h('tr', {}, h('th', { scope: 'row' }, t(k)), h('td', {}, h('a', { href: m.sources[id].url }, m.sources[id].name)), h('td', {}, `${stamp(Date.parse(m.sources[id].fetchedAt))}, ${ago(Date.parse(m.sources[id].fetchedAt))}`))))),
+      h('table', { class: 'tab' }, h('tbody', {}, [['data.orbitsRow', 'gp'], ['data.radioRow', 'tx'], ['data.heardRow', 'ob']].filter(([, id]) => m.sources[id]).map(([k, id]) => h('tr', {}, h('th', { scope: 'row' }, t(k)), h('td', {}, h('a', { href: m.sources[id].url }, m.sources[id].name)), h('td', {}, `${stamp(Date.parse(m.sources[id].fetchedAt))}, ${ago(Date.parse(m.sources[id].fetchedAt))}`))))),
       h('p', { class: 'hint' }, t('data.refreshHint', { n: FRESH_MAX })), refresh, msg),
     h('section', { class: 'panel' }, h('h2', {}, t('settings.mine')), h('p', { class: 'hint' }, t('settings.overrides', { n })),
       n > 0 && h('button', { type: 'button', class: 'btn ghost', onclick: () => { if (confirm(t('settings.clearAsk'))) { save({ ovr: {}, txSel: {} }); render(true); } } }, t('settings.clear')),

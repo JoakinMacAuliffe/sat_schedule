@@ -27,6 +27,9 @@ export function matchText(s, query) {
 /** {text, date, source}, or null. */
 export const warningOf = (s) => of(s).warning || null;
 
+/** A sourced note on what to expect from this satellite: {text, source}, or null. */
+export const aboutOf = (s) => of(s).about || null;
+
 // A plain date covers the whole UTC day; a full time ("2026-12-31T12:00Z") is used as it is.
 const from = (d) => Date.parse(d);
 const to = (d) => Date.parse(d) + (d.length === 10 ? 86400e3 - 1 : 0);

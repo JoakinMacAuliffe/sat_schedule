@@ -1,5 +1,6 @@
 {
- "generatedAt": "2026-12-30T04:22:10.080Z",
+ "format": 2,
+ "generatedAt": "2026-12-30T05:54:26.858Z",
  "counts": {
   "core": 1801,
   "rest": 15600
@@ -14,7 +15,13 @@
    "name": "SatNOGS DB",
    "url": "https://db.satnogs.org/",
    "licence": "CC BY-SA 4.0",
-   "fetchedAt": "2026-12-30T04:16:21.272Z"
+   "fetchedAt": "2026-12-30T05:37:21.431Z"
+  },
+  "ob": {
+   "name": "SatNOGS Network",
+   "url": "https://network.satnogs.org/",
+   "licence": "CC BY-SA 4.0",
+   "fetchedAt": "2026-12-30T05:54:26.838Z"
   }
  }
 }

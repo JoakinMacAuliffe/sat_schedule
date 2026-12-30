@@ -133,10 +133,33 @@ const flows = {
     const { ctx, page } = await open({ viewport: { width: 320, height: 640 } }, seeded({ favs: [25544], minEl: 0 }));
     const names = () => page.locator('.pass strong').allInnerTexts(); const until = async (ok, what) => { for (let i = 0; !ok(new Set(await names())); i++) { assert.ok(i < 60, what); await page.waitForTimeout(100); } };
     const box = page.getByLabel('Only starred satellites'); await page.locator('.hero').waitFor(); assert.ok(!(await box.isChecked())); await until((n) => n.size > 3, 'groups are shown at first');
-    await box.check(); await until((n) => n.size === 1 && n.has('ISS'), 'only the starred one is left'); assert.match(await page.locator('.hero h1').innerText(), /ISS/); assert.equal(await page.getByLabel(/^In groups/).count(), 0); await fits(page, 'starred only'); await box.scrollIntoViewIfNeeded(); await shot(page, '16-starred');
+    await box.check(); await until((n) => n.size === 1 && n.has('ISS'), 'only the starred one is left'); assert.match(await page.locator('.hero h1').innerText(), /ISS/); assert.equal(await page.getByLabel(/^In groups/).count(), 0); await fits(page, 'starred only'); await page.waitForTimeout(1200); await box.scrollIntoViewIfNeeded(); await shot(page, '16-starred');
     await page.reload(); await page.locator('.hero').waitFor(); assert.ok(await box.isChecked(), 'remembered'); await until((n) => n.size === 1, 'still filtered');
     await page.goto(`${base}#/sats`); await page.getByRole('searchbox').fill('25544'); await page.getByRole('button', { name: /^Remove ISS/ }).click(); await page.goto(`${base}#/`); await page.getByText("You haven't starred any satellites", { exact: false }).waitFor();
     await box.uncheck(); await until((n) => n.size > 3, 'groups are back'); await page.getByLabel(/^In groups/).waitFor();
+    return { ctx, page };
+  },
+  async 'what to expect, about the satellite, 320px'() {
+    const { ctx, page } = await open({ viewport: { width: 320, height: 640 }, serviceWorkers: 'block' }, seeded({ presets: [], favs: [27607, 59051, 43017], minEl: 0 }));
+    // Fixed facts, so that a data refresh can't change what is checked.
+    await page.route('**/data/core.json', async (r) => {
+      const j = await (await r.fetch()).json(); const by = (n) => j.sats.find((s) => s.n === n);
+      Object.assign(by(27607), { la: '2002-12-20', co: 'SA', web: 'https://www.example.org/so50', hd: { at: '2026-12-30', l: [[436795000, '2026-12-29', 'FM', 'https://example.org/w.png', 'https://example.org/a.ogg']] } });
+      Object.assign(by(59051), { hd: { at: '2026-12-30', from: '2026-12-01', l: [] } }); for (const k of ['la', 'co', 'web', 'hd']) delete by(43017)[k];
+      for (const x of by(27607).tx) x.ob = x.f === 436795000 ? [60, 40] : undefined; for (const x of by(43017).tx) delete x.ob;
+      await r.fulfill({ json: j });
+    });
+    await page.evaluate(() => caches.delete('sat-data')); await page.reload(); await page.locator('.hero').waitFor(); await page.waitForTimeout(1200);
+    const row = passOf(page, 'SO-50').first(); assert.match(await row.innerText(), /FM voice repeater/); assert.match(await passOf(page, 'METEOR').first().innerText(), /Weather pictures \(LRPT\)/); await fits(page, 'list'); await row.scrollIntoViewIfNeeded(); await shot(page, '17-kinds');
+    await row.click(); const box = page.locator('.expect'); await box.waitFor(); let text = await box.innerText();
+    for (const x of ['FM voice repeater', 'On 436\\.79', '10-minute timer', 'People talking', '29 Dec 2026|Dec 29, 2026', '60 of 100']) assert.match(text, new RegExp(x), x);
+    assert.equal(await box.getByRole('link', { name: 'Listen to it' }).getAttribute('href'), 'https://example.org/a.ogg'); assert.equal(await box.getByRole('link', { name: 'See its waterfall' }).getAttribute('href'), 'https://example.org/w.png'); await fits(page, 'pass'); await shot(page, '18-expect-pass', true);
+    await box.getByRole('link', { name: 'More about SO-50' }).click(); await page.getByRole('heading', { name: 'About this satellite' }).waitFor(); text = await page.locator('main').innerText();
+    for (const x of ['Saudi Arabia', '2002', 'example.org', 'once around every']) assert.ok(text.includes(x), x); await fits(page, 'satellite'); await shot(page, '19-about', true);
+    await page.goto(`${base}#/sat/59051`); await box.getByText('No confirmed SatNOGS recording on this frequency since', { exact: false }).waitFor();
+    // Nothing known: say so, and leave out empty facts.
+    await page.goto(`${base}#/sat/43017`); await box.getByText("This satellite's recordings haven't been looked up", { exact: false }).waitFor(); assert.ok(!/Launched|Country|undefined|NaN/.test(await page.locator('main').innerText()));
+    page.errors = page.errors.filter((e) => !/registration blocked by Playwright/.test(e));
     return { ctx, page };
   },
   async '320px, location denied, manual entry, always-visible satellites'() {

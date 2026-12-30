@@ -11,7 +11,13 @@
       }
     ]
   },
-  "27607": { "name": "SO-50" },
+  "27607": {
+    "name": "SO-50",
+    "about": {
+      "text": "Its repeater runs on a 10-minute timer that someone on the ground has to start, so it can be silent until then.",
+      "source": "https://www.amsat.org/two-way-satellites/so-50-satellite-information/"
+    }
+  },
   "43017": {
     "name": "AO-91",
     "prefer": { "mhz": 145.96, "mode": "FM" },
@@ -21,7 +27,13 @@
       "source": "https://www.amsat.org/status/"
     }
   },
-  "44909": { "name": "RS-44" },
+  "44909": {
+    "name": "RS-44",
+    "about": {
+      "text": "It's still attached to its rocket stage, which turns. Expect strong signals with short, deep fades.",
+      "source": "https://www.amsat.org/two-way-satellites/rs-44/"
+    }
+  },
   "57166": { "prefer": { "mhz": 137.9, "mode": "LRPT", "baud": 72000 } },
   "59051": { "prefer": { "mhz": 137.9, "mode": "LRPT", "baud": 72000 } }
 }

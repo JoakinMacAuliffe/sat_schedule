@@ -90,6 +90,12 @@ nav a[aria-current] { color: var(--text); font-weight: 700; border-top-color: va
 .txs li { padding: .7rem 0; border-top: 1px solid var(--line); } .txs li > * { display: block; } .txs .off b { color: var(--soft); font-weight: 400; } .txs span { font-size: .85rem; }
 .plain li { padding: .3rem 0; }
 
+/* What to expect */
+.p-main .p-kind, .sat .p-kind, .txs .p-kind { color: var(--text); }
+.expect .kind { font-size: 1.05rem; } .expect .kind .hint { white-space: nowrap; }
+.facts { display: grid; gap: .7rem; margin: .7rem 0; } .facts dt { color: var(--soft); font-size: .85rem; } .facts dd > .hint { display: block; }
+.links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; } .links a, .more { display: inline-block; padding: .55rem 0; }
+
 /* Pass settings */
 .title { display: flex; align-items: center; justify-content: space-between; margin-top: .25rem; }
 .back { display: inline-block; padding: .6rem 0; }

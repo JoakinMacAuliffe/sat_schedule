@@ -60,7 +60,8 @@ test('the config file is well formed', () => {
   const only = (o, keys) => assert.deepEqual(Object.keys(o).filter((k) => !keys.includes(k)), []);
   const date = (d) => { assert.match(d, day); assert.ok(!Number.isNaN(Date.parse(d)), d); }; const rule = (r) => { only(r, ['mhz', 'mode', 'baud']); assert.ok(Object.keys(r).length); };
   for (const [n, o] of Object.entries(config)) {
-    assert.match(n, /^\d+$/); only(o, ['name', 'prefer', 'avoid', 'warning', 'events']);
+    assert.match(n, /^\d+$/); only(o, ['name', 'prefer', 'avoid', 'warning', 'events', 'about']);
+    if (o.about) { only(o.about, ['text', 'source']); assert.ok(o.about.text); https(o.about.source); }
     if (o.prefer) rule(o.prefer); if (o.avoid) rule(o.avoid);
     if (o.warning) { only(o.warning, ['text', 'date', 'source']); assert.ok(o.warning.text); date(o.warning.date); https(o.warning.source); }
     for (const e of o.events || []) { only(e, ['name', 'start', 'end', 'prefer', 'source']); assert.ok(e.name); date(e.start); date(e.end); assert.ok(e.start <= e.end); rule(e.prefer); if (e.source) https(e.source); }
