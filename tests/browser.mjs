@@ -129,6 +129,13 @@ const flows = {
     lap.page.on('dialog', (d) => d.accept()); await lap.page.getByRole('button', { name: 'Disconnect this device' }).click(); await lap.page.getByLabel(/GitHub token/).waitFor(); assert.equal(await lap.page.evaluate(() => localStorage.getItem('sat-schedule.sync')), null);
     assert.deepEqual(lap.page.errors, [], 'laptop console'); await lap.ctx.close(); return ph;
   },
+  async 'slow connection: nothing is drawn before the data arrives'() {
+    const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, seeded());
+    await page.locator('.hero').waitFor(); await page.route('**/data/core.json', async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.continue(); });
+    await page.evaluate(() => caches.delete('sat-data')); await page.reload(); await page.waitForTimeout(1800); assert.ok(!(await page.locator('main').innerText()).includes('Something went wrong')); await page.locator('.hero').waitFor();
+    page.errors = page.errors.filter((e) => !/registration blocked by Playwright/.test(e));
+    return { ctx, page };
+  },
   async 'only starred satellites'() {
     const { ctx, page } = await open({ viewport: { width: 320, height: 640 } }, seeded({ favs: [25544], minEl: 0 }));
     const names = () => page.locator('.pass strong').allInnerTexts(); const until = async (ok, what) => { for (let i = 0; !ok(new Set(await names())); i++) { assert.ok(i < 60, what); await page.waitForTimeout(100); } };

@@ -40,6 +40,7 @@ function tracked() {
   return [...set].map((n) => db.byId.get(n)).filter((s) => s && (!state.onlyOk || state.favs.includes(s.n) || receivable(s)));
 }
 async function compute(force) {
+  if (!db.meta) return; // still loading; start() calls this again
   const list = tracked();
   const key = JSON.stringify([list.map((s) => [s.n, s.gp?.[0]]), state.loc, state.hours, state.minEl]);
   if (!force && key === result.key && Date.now() - result.at < 30 * 60e3) return;
@@ -419,6 +420,7 @@ function setupView() {
 const route = () => { const [r, ...a] = location.hash.replace(/^#\/?/, '').split('/'); return [r || 'home', a]; };
 function head() { document.getElementById('where').textContent = state.loc ? state.loc.name : ''; }
 function render(keep) {
+  if (!db.meta) return; // still loading
   tick = null; head();
   const [r, a] = route(); const y = scrollY;
   nav.hidden = !state.setup;
