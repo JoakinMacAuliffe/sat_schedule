@@ -1,9 +1,9 @@
-// "What to expect" and "About this satellite". Text comes from i18n, facts from the snapshot.
+// "What to expect". Text comes from i18n, facts from the snapshot.
 import { t, lang } from './i18n.js';
 import { h, num, mhz } from './ui.js';
 import { centre } from './radio.js';
 import { nameOf, aboutOf } from './overrides.js';
-import { kindOf, heardOn, orbitOf, AUDIBLE } from './expect.js';
+import { kindOf, heardOn, AUDIBLE } from './expect.js';
 
 const DAY = { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' };
 const date = (d) => new Intl.DateTimeFormat(lang, DAY).format(Date.parse(d));
@@ -37,23 +37,4 @@ export function expectBox(sat, tx, { light, more } = {}) {
     ]),
     h('p', { class: 'hint' }, t('exp.general'), ' ', (r.checked || r.all > 0) && t('heard.caveat')),
     more && h('a', { class: 'more', href: `#/sat/${sat.n}` }, t('about.more', { name: nameOf(sat) })));
-}
-
-function countries(codes) {
-  const names = new Intl.DisplayNames(lang, { type: 'region' });
-  return codes.split(',').map((c) => { try { return names.of(c.trim()); } catch { return c.trim(); } }).filter(Boolean).join(', ');
-}
-
-/** What the sources know about the satellite itself; facts they don't have are left out. */
-export function aboutBox(sat) {
-  const o = sat.gp && orbitOf(sat.gp); const ten = (x) => num(Math.round(x / 10) * 10);
-  const kinds = [...new Set((sat.tx || []).filter((x) => x.on).map(kindName))];
-  const rows = [
-    sat.la && [t('about.launched'), date(sat.la)],
-    sat.co && [t('about.country'), countries(sat.co)],
-    o && [t('about.orbit'), t(o.hi - o.lo < 40 ? 'about.orbitRound' : 'about.orbitText', { lo: ten(o.hi - o.lo < 40 ? (o.lo + o.hi) / 2 : o.lo), hi: ten(o.hi), min: num(o.min) })],
-    kinds.length > 0 && [t('about.kinds'), kinds.join(', ')],
-    sat.web && [t('about.web'), link(sat.web, new URL(sat.web).hostname.replace(/^www\./, ''))],
-  ].filter(Boolean);
-  return rows.length ? h('section', {}, h('h2', {}, t('about.title')), facts(rows)) : null;
 }

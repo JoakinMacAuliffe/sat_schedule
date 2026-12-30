@@ -11,6 +11,8 @@ export async function loadText() {
   if (want !== 'en') { text = { ...text, ...(await get(want)) }; lang = want; }
   document.documentElement.lang = lang;
 }
+/** Whether a text exists, for codes that come from the data and may be new. */
+export const known = (key) => key in text;
 export const t = (key, vars) => {
   const s = text[key];
   if (s === undefined) { console.warn('Missing text:', key); return key; }

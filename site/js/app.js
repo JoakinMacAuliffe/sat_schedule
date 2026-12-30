@@ -2,15 +2,16 @@ import { loadText, t } from './i18n.js';
 import { state, save, reset, reread, onSave, syncStore } from './store.js';
 import { createSync, SYNCED } from './sync.js';
 import { syncForm, syncText } from './sync-form.js';
-import { db, loadCore, loadRest, refreshFavourites, FRESH_MAX } from './data.js';
+import { db, loadCore, loadRest, loadHistory, refreshFavourites, FRESH_MAX } from './data.js';
 import { cfg, loadConfig, editors, ready, PRESETS } from './setup.js';
 import { toSatrec, observer, look, track, epochMs, sunElevation, light, doppler } from './orbit.js';
 import { settings, canReceive, centre, rangesCover } from './radio.js';
 import { nameOf, otherNames, matchText, warningOf, eventAt, orderTx, pickTx } from './overrides.js';
 import { antennaAdvice } from './advice.js';
-import { kindName, lastHeard, expectBox, aboutBox } from './info.js';
+import { kindName, lastHeard, expectBox } from './info.js';
+import { storyBox, brief } from './story.js';
 import { skyPlot, dopplerPlot } from './plots.js';
-import { h, time, day, stamp, span, ago, num, mhz, width, rateText, deg, compass, field, select, check } from './ui.js';
+import { licence, GCAT, h, fill, time, day, stamp, span, ago, num, mhz, width, rateText, deg, compass, field, select, check } from './ui.js';
 
 const main = document.getElementById('main'); const nav = document.getElementById('nav');
 let result = { passes: [], always: [], failed: [], at: 0, key: '' };
@@ -85,6 +86,12 @@ const chosenTx = (s, p) => pickTx(s, env(), p.tca, state.txSel[s.n]);
 const link = (url, text) => h('a', { href: url, rel: 'noopener' }, text);
 const known = (s) => { const w = warningOf(s); return w && h('ul', { class: 'warns' }, h('li', { class: 'warn lv-warn' }, h('b', {}, t('level.warn')), ` ${w.text} `, h('span', { class: 'hint' }, t('warn.dated', { date: w.date }), ' ', link(w.source, t('source'))))); };
 const knownShort = (s) => { const w = warningOf(s); return w && h('span', { class: 'p-warn' }, `${t('level.warn')} ${w.text}`); };
+/** Something made from the satellite's history, which may still have to load. */
+function withHistory(s, tag, make) {
+  const el = h(tag, {}); const draw = () => fill(el, make(db.history?.sats[s.n], db.history?.fetchedAt));
+  draw(); if (!db.history) loadHistory().then(draw).catch(() => {});
+  return el;
+}
 function plan(s, p, pts) {
   const tx = chosenTx(s, p);
   if (!tx) return null;
@@ -98,7 +105,7 @@ function dataLine() {
   const m = db.meta; const g = Date.parse(m.sources.gp.fetchedAt); const x = Date.parse(m.sources.tx.fetchedAt);
   const old = now() - g > 4 * 86400e3;
   return h('footer', { class: `data${old ? ' old' : ''}` },
-    h('p', {}, t('data.orbits'), ' ', h('a', { href: m.sources.gp.url }, 'CelesTrak'), `, ${ago(g)}. `, t('data.radio'), ' ', h('a', { href: m.sources.tx.url }, 'SatNOGS DB'), ` (CC BY-SA 4.0), ${ago(x)}.`),
+    h('p', {}, t('data.orbits'), ' ', h('a', { href: m.sources.gp.url }, 'CelesTrak'), `, ${ago(g)}. `, t('data.radio'), ' ', h('a', { href: m.sources.tx.url }, 'SatNOGS DB'), ' (', licence('CC BY-SA 4.0'), `), ${ago(x)}.`),
     ['auth', 'scope', 'gone', 'damaged', 'newer'].includes(sync.info().status) && h('p', { class: 'hint bad' }, syncText(sync.info()), ' ', h('a', { href: '#/settings' }, t('nav.settings'))),
     db.offline && h('p', {}, t('data.offline')), old && h('p', {}, t('data.old')));
 }
@@ -220,7 +227,7 @@ function passView([n, at]) {
   const age = (now() - epochMs(s.gp)) / 86400e3;
   tick = () => sky?.setNow(live(p) ? look(rec, obs, now()) : null);
   const out = [back, h('header', { class: 'title' }, h('h1', {}, nameOf(s)), star(s)),
-    h('p', { class: 'sub' }, h('a', { href: `#/sat/${s.n}` }, t('sat.number', { n: s.n })), otherNames(s).map((x) => `, ${x}`)), known(s)];
+    h('p', { class: 'sub' }, h('a', { href: `#/sat/${s.n}` }, t('sat.number', { n: s.n })), otherNames(s).map((x) => `, ${x}`)), withHistory(s, 'p', (x) => brief(s, x)), known(s)];
   if (p.always) out.push(h('p', {}, t('always.at', { az: bearing(p.azAos) }), `, ${t('p.elevation')} ${deg(p.maxEl)}`));
   else {
     const o = overlaps(p);
@@ -340,7 +347,7 @@ function satView([n]) {
   const txs = s.tx?.length ? orderTx(s, env(), now()) : [];
   return [back, h('header', { class: 'title' }, h('h1', {}, nameOf(s)), star(s)),
     h('p', { class: 'sub' }, [...new Set([t('sat.number', { n: s.n }), ...otherNames(s), ...(s.alt || '').split(', ')])].filter((x) => x && x !== nameOf(s)).join(', ')), known(s),
-    txs.length > 0 && expectBox(s, txs[0]), aboutBox(s),
+    withHistory(s, 'div', (x, at) => storyBox(s, x, at)), txs.length > 0 && expectBox(s, txs[0]),
     h('h2', {}, t('sat.passes')), box,
     h('h2', {}, t('sat.tx')), txs.length ? [h('p', { class: 'hint' }, t('warn.active')), h('ul', { class: 'txs' }, txs.map((x) => h('li', { class: x.on ? '' : 'off' }, h('b', {}, x.hi ? `${mhz(x.f)} – ${mhz(x.hi)}` : mhz(centre(x))), h('span', {}, [x.m || t('unknown'), x.b && t('tx.baud', { b: num(x.b) }), t(x.on ? 'tx.on' : 'tx.off')].filter(Boolean).join(', ')), h('span', { class: 'p-kind' }, kindName(x)), h('span', {}, x.d), x.on && lastHeard(s, x) && h('span', { class: 'hint' }, lastHeard(s, x)), h('span', { class: 'hint' }, t('tx.updated', { date: x.up || '?' })))))] : h('p', { class: 'hint' }, t('tx.noneLong')),
     h('footer', { class: 'data' }, s.gp && h('p', {}, t('data.epoch', { age: ago(epochMs(s.gp)) })), s.sid && h('p', {}, h('a', { href: `https://db.satnogs.org/satellite/${encodeURIComponent(s.sid)}` }, t('sat.db'))))];
@@ -394,7 +401,7 @@ function settingsView() {
     h('section', { class: 'panel' }, h('h2', {}, t('settings.mine')), h('p', { class: 'hint' }, t('settings.overrides', { n })),
       n > 0 && h('button', { type: 'button', class: 'btn ghost', onclick: () => { if (confirm(t('settings.clearAsk'))) { save({ ovr: {}, txSel: {} }); render(true); } } }, t('settings.clear')),
       h('button', { type: 'button', class: 'btn ghost', onclick: () => { if (confirm(t('settings.resetAsk'))) { reset(); location.hash = ''; location.reload(); } } }, t('settings.reset'))),
-    h('section', { class: 'panel' }, h('h2', {}, t('privacy.title')), h('p', { class: 'hint' }, t('privacy.text')), h('p', { class: 'hint' }, t('credits')))];
+    h('section', { class: 'panel' }, h('h2', {}, t('privacy.title')), h('p', { class: 'hint' }, t('privacy.text')), h('p', { class: 'hint' }, t('credits')), h('p', { class: 'hint' }, t('credits.licences'), ' ', [link(GCAT, 'GCAT'), link('https://satnogs.org/', 'SatNOGS'), link('https://en.wikipedia.org/', 'Wikipedia'), link('https://www.wikidata.org/', 'Wikidata'), link('https://open-meteo.com/', 'Open-Meteo'), licence('CC BY-SA 4.0'), licence('CC BY 4.0')].flatMap((x, i) => (i ? [', ', x] : [x])), '.'))];
 }
 const allReady = () => STEPS.every((k) => ready[k]());
 function finishSetup() {
@@ -459,7 +466,7 @@ async function start() {
   render();
   if (state.setup) compute().catch(console.error);
   // Fetch the rest of the catalogue once idle so it's there offline too.
-  setTimeout(() => loadRest().catch(() => {}), 4000);
+  setTimeout(() => { loadRest().catch(() => {}); loadHistory().catch(() => {}); }, 4000);
 }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((e) => console.warn('No offline support:', e.message));
 start();

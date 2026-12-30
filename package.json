@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Satellite pass schedule with SDR and antenna starting points. Static site, no backend.",
   "scripts": {
-    "data": "node tools/fetch-data.mjs",
+    "data": "node tools/fetch-data.mjs && node tools/fetch-history.mjs",
     "vendor": "esbuild tools/vendor-entry.js --bundle --format=esm --legal-comments=inline --outfile=site/vendor/satellite.js && cp node_modules/satellite.js/LICENSE.md site/vendor/LICENSE-satellite.js.md",
     "serve": "node tools/serve.mjs",
     "test": "node --test tests/*.test.mjs",

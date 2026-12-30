@@ -2,7 +2,7 @@
 import { state, save } from './store.js';
 
 const CACHE = 'sat-data';
-export const db = { meta: null, cats: [], sats: [], byId: new Map(), restLoaded: false, offline: false };
+export const db = { meta: null, history: null, cats: [], sats: [], byId: new Map(), restLoaded: false, offline: false };
 
 async function openCache() { try { return await caches.open(CACHE); } catch { return null; } }
 const url = (n) => new URL(`data/${n}.json`, document.baseURI).href;
@@ -49,6 +49,13 @@ export async function loadRest() {
   for (const [n, c, ...gp] of data.sats) if (!db.byId.has(n)) add({ n, c, gp });
   db.restLoaded = true;
 }
+
+/** Purpose, makers, launch, story and photo of each satellite. Fetched when first needed, then kept for offline use. */
+let history = null;
+export const loadHistory = () => {
+  history ||= load('history', db.changed).then(({ data }) => { db.history = data; }).catch((e) => { history = null; throw e; });
+  return history;
+};
 
 const KEYS = ['EPOCH', 'MEAN_MOTION', 'ECCENTRICITY', 'INCLINATION', 'RA_OF_ASC_NODE', 'ARG_OF_PERICENTER', 'MEAN_ANOMALY', 'BSTAR', 'MEAN_MOTION_DOT', 'MEAN_MOTION_DDOT'];
 export const FRESH_MAX = 10;

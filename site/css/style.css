@@ -96,6 +96,14 @@ nav a[aria-current] { color: var(--text); font-weight: 700; border-top-color: va
 .facts { display: grid; gap: .7rem; margin: .7rem 0; } .facts dt { color: var(--soft); font-size: .85rem; } .facts dd > .hint { display: block; }
 .links { display: flex; flex-wrap: wrap; gap: 0 1.25rem; } .links a, .more { display: inline-block; padding: .55rem 0; }
 
+/* Purpose and history */
+.story > p { margin: .6rem 0; } .lead { font-size: 1.15rem; font-weight: 700; } .story h3 { margin: 1.2rem 0 .5rem; font-size: 1rem; }
+.photo { margin: 0 0 1rem; } .photo-a { display: block; background: var(--panel); border-radius: 14px; overflow: hidden; } .photo img { display: block; width: 100%; height: auto; max-height: 22rem; object-fit: contain; } .photo figcaption { margin-top: .4rem; } .photo .cap { display: block; }
+/* Red light only, and dim, so a photo doesn't spoil night vision. */
+[data-theme=red] .photo-a { background: #a02018; } [data-theme=red] .photo img { filter: grayscale(1) brightness(.7); mix-blend-mode: multiply; }
+@media (min-width: 40rem) { .photo { float: right; width: 45%; margin: 0 0 1rem 1.25rem; } .facts.pair { grid-template-columns: 1fr 1fr; } .story details, .story h3, .timeline { clear: both; } }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 1.1rem; border-left: 2px solid var(--line); } .timeline li { position: relative; padding-bottom: .7rem; } .timeline li::before { content: ""; position: absolute; left: calc(-1.1rem - 6px); top: .45rem; width: 10px; height: 10px; border-radius: 50%; background: var(--track); } .timeline b, .timeline span { display: block; } .timeline b { font-size: .9rem; }
+
 /* Pass settings */
 .title { display: flex; align-items: center; justify-content: space-between; margin-top: .25rem; }
 .back { display: inline-block; padding: .6rem 0; }

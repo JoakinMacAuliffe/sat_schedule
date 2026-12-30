@@ -19,7 +19,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -33,6 +33,11 @@ jobs:
       # If a source is down or was read recently, its part comes from the live site or the copy in the repo.
       - name: Fetch orbits and frequencies
         run: node tools/fetch-data.mjs --prev "$BASE_URL/"
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+      # Purpose, makers, stories and photo credits: fetched once a week, reused otherwise.
+      - name: Fetch satellite histories
+        run: node tools/fetch-history.mjs --prev "$BASE_URL/"
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url }}
       - run: npm test

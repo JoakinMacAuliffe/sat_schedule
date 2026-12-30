@@ -46,6 +46,11 @@ export const deg = (x) => `${num(x)}°`;
 const PTS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
 export const compass = (az) => t(`dir.${PTS[Math.round(az / 22.5) % 16]}`);
 
+/** Links to the licences of the data, which ask for this. */
+const CC = { 'CC BY-SA 4.0': 'https://creativecommons.org/licenses/by-sa/4.0/', 'CC BY 4.0': 'https://creativecommons.org/licenses/by/4.0/' };
+export const licence = (name) => h('a', { href: CC[name], rel: 'license noopener' }, name);
+export const GCAT = 'https://planet4589.org/space/gcat/';
+
 export const field = (label, control, hint) => h('label', { class: 'field' }, h('span', { class: 'lab' }, label), control, hint && h('span', { class: 'hint' }, hint));
 export const select = (opts, value, onpick, attrs) => {
   const el = h('select', { ...attrs, onchange: () => onpick(el.value) }, opts.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value) }, l)));

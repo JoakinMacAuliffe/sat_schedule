@@ -1,5 +1,6 @@
 {
   "25544": {
+    "omit": ["op", "mk", "bus", "kg", "dim", "cos"],
     "avoid": { "mode": "SSTV" },
     "events": [
       {
@@ -32,8 +33,19 @@
     "about": {
       "text": "It's still attached to its rocket stage, which turns. Expect strong signals with short, deep fades.",
       "source": "https://www.amsat.org/two-way-satellites/rs-44/"
-    }
+    },
+    "history": {
+      "text": "Built by the Reshetnev company with students of the Siberian State Aerospace University in Krasnoyarsk. Its formal name, DOSAAF-85, marks 85 years of a society that trained young people in Soviet times. It was meant to fly on its own, but never separated from its rocket stage.",
+      "source": "https://www.amsat.org/two-way-satellites/rs-44/"
+    },
+    "omit": ["op", "mk"]
   },
-  "57166": { "prefer": { "mhz": 137.9, "mode": "LRPT", "baud": 72000 } },
+  "57166": {
+    "prefer": { "mhz": 137.9, "mode": "LRPT", "baud": 72000 },
+    "article": "Meteor-M No.2-3"
+  },
+  "35951": { "article": "Defense Meteorological Satellite Program" },
+  "42901": { "article": "VENμS" },
+  "47305": { "article": "Composante Spatiale Optique" },
   "59051": { "prefer": { "mhz": 137.9, "mode": "LRPT", "baud": 72000 } }
 }

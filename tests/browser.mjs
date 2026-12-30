@@ -76,7 +76,7 @@ const flows = {
     await page.locator('.hero').waitFor();
     await page.evaluate(() => navigator.serviceWorker.ready);
     for (let i = 0; ; i++) {
-      if (await page.evaluate(async () => (await (await caches.open('sat-data')).keys()).length === 3)) break;
+      if (await page.evaluate(async () => (await (await caches.open('sat-data')).keys()).length === 4)) break;
       assert.ok(i < 60, 'data was never cached'); await page.waitForTimeout(200);
     }
     await ctx.setOffline(true); page.errors.length = 0; await page.reload();
@@ -156,17 +156,23 @@ const flows = {
       for (const x of by(27607).tx) x.ob = x.f === 436795000 ? [60, 40] : undefined; for (const x of by(43017).tx) delete x.ob;
       await r.fulfill({ json: j });
     });
+    await page.route('**/data/history.json', (r) => r.fulfill({ json: { format: 1, fetchedAt: '2026-12-30T00:00:00Z', sats: {
+      27607: { ds: 'Saudi Arabian amateur radio satellite', for: ['COM'], use: 'C', op: ['King Abdul Aziz City for Science and Technology'], ld: '2002-12-20', lv: 'Dnepr', site: 'Baikonur', end: '2008~', os: 'work', kg: 15, dim: [0.2, 0.2, 0.2], wiki: { t: 'Saudi-OSCAR 50', x: 'A story about it.' },
+        img: { src: 'https://upload.wikimedia.org/test.png', w: 500, h: 300, page: 'https://commons.wikimedia.org/wiki/File:Test.png', by: 'Ana Test', lic: 'CC BY 4.0', url: 'https://creativecommons.org/licenses/by/4.0', cap: 'The satellite before launch' } },
+      59051: { for: ['MET'], img: { src: 'https://upload.wikimedia.org/gone.png', w: 500, h: 300, page: 'https://commons.wikimedia.org/wiki/File:Gone.png', by: 'X', lic: 'CC0' } } } } }));
+    await page.route('https://upload.wikimedia.org/**', (r) => (r.request().url().includes('gone') ? r.abort() : r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="500" height="300"><rect width="500" height="300" fill="#7ad"/></svg>' })));
     await page.evaluate(() => caches.delete('sat-data')); await page.reload(); await page.locator('.hero').waitFor(); await page.waitForTimeout(1200);
     const row = passOf(page, 'SO-50').first(); assert.match(await row.innerText(), /FM voice repeater/); assert.match(await passOf(page, 'METEOR').first().innerText(), /Weather pictures \(LRPT\)/); await fits(page, 'list'); await row.scrollIntoViewIfNeeded(); await shot(page, '17-kinds');
     await row.click(); const box = page.locator('.expect'); await box.waitFor(); let text = await box.innerText();
     for (const x of ['FM voice repeater', 'On 436\\.79', '10-minute timer', 'People talking', '29 Dec 2026|Dec 29, 2026', '60 of 100']) assert.match(text, new RegExp(x), x);
     assert.equal(await box.getByRole('link', { name: 'Listen to it' }).getAttribute('href'), 'https://example.org/a.ogg'); assert.equal(await box.getByRole('link', { name: 'See its waterfall' }).getAttribute('href'), 'https://example.org/w.png'); await fits(page, 'pass'); await shot(page, '18-expect-pass', true);
-    await box.getByRole('link', { name: 'More about SO-50' }).click(); await page.getByRole('heading', { name: 'About this satellite' }).waitFor(); text = await page.locator('main').innerText();
-    for (const x of ['Saudi Arabia', '2002', 'example.org', 'once around every']) assert.ok(text.includes(x), x); await fits(page, 'satellite'); await shot(page, '19-about', true);
-    await page.goto(`${base}#/sat/59051`); await box.getByText('No confirmed SatNOGS recording on this frequency since', { exact: false }).waitFor();
+    await box.getByRole('link', { name: 'More about SO-50' }).click(); await page.getByRole('heading', { name: 'About this satellite' }).waitFor(); await page.getByText('A story about it.').waitFor(); await page.locator('.story summary').click(); text = await page.locator('main').innerText();
+    for (const x of ['Saudi Arabian amateur radio satellite', 'Communications', 'King Abdul Aziz', 'Government, civil', 'Launched from Baikonur. Rocket: Dnepr', 'About 2008', 'Latest signal confirmed', 'The satellite before launch', 'Ana Test', 'CC BY 4.0', '15 kg', 'example.org', 'once around every']) assert.ok(text.includes(x), x); for (const [n, u] of [['CC BY-SA 4.0', 'by-sa/4.0'], ['CC BY 4.0', 'by/4.0']]) assert.ok((await page.locator('.story a[rel~=license]', { hasText: n }).first().getAttribute('href')).includes(u), n); assert.equal(await page.locator('.story').getByRole('link', { name: 'GCAT' }).count(), 1);
+    assert.ok(await page.locator('.photo img').evaluate((i) => i.complete && i.naturalWidth > 0), 'the photo is shown'); await fits(page, 'satellite'); await shot(page, '19-about', true);
+    await page.goto(`${base}#/sat/59051`); await box.getByText('No confirmed SatNOGS recording on this frequency since', { exact: false }).waitFor(); await page.locator('.photo').waitFor({ state: 'detached' });
     // Nothing known: say so, and leave out empty facts.
     await page.goto(`${base}#/sat/43017`); await box.getByText("This satellite's recordings haven't been looked up", { exact: false }).waitFor(); assert.ok(!/Launched|Country|undefined|NaN/.test(await page.locator('main').innerText()));
-    page.errors = page.errors.filter((e) => !/registration blocked by Playwright/.test(e));
+    page.errors = page.errors.filter((e) => !/registration blocked by Playwright|ERR_FAILED/.test(e));
     return { ctx, page };
   },
   async '320px, location denied, manual entry, always-visible satellites'() {

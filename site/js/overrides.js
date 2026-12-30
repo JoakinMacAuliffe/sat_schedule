@@ -30,6 +30,11 @@ export const warningOf = (s) => of(s).warning || null;
 /** A sourced note on what to expect from this satellite: {text, source}, or null. */
 export const aboutOf = (s) => of(s).about || null;
 
+/** A sourced text on its history, shown instead of Wikipedia's: {text, source}, or null. */
+export const historyOf = (s) => of(s).history || null;
+/** Fields of history.json that are wrong for this satellite. */
+export const omitOf = (s) => of(s).omit || [];
+
 // A plain date covers the whole UTC day; a full time ("2026-12-31T12:00Z") is used as it is.
 const from = (d) => Date.parse(d);
 const to = (d) => Date.parse(d) + (d.length === 10 ? 86400e3 - 1 : 0);
