@@ -1,0 +1,15 @@
+[
+ {"id":"rtlsdr-blog","name":"RTL-SDR Blog V3 / V4","kind":"iq","ranges":[[24,1766]],"rates":[0.25,1.024,1.4,1.8,1.92,2.048,2.4,2.56],"bias":true,"gain":"30 dB","src":"https://www.rtl-sdr.com/about-rtl-sdr/"},
+ {"id":"rtlsdr","name":"RTL-SDR (generic R820T/R860)","kind":"iq","ranges":[[24,1766]],"rates":[0.25,1.024,1.4,1.8,1.92,2.048,2.4,2.56],"bias":false,"gain":"30 dB","src":"https://www.rtl-sdr.com/about-rtl-sdr/"},
+ {"id":"airspy-mini","name":"Airspy Mini","kind":"iq","ranges":[[24,1700]],"rates":[3,6,10],"bias":true,"gain":"Linearity 12 of 21","src":"https://airspy.com/airspy-mini/"},
+ {"id":"airspy-r2","name":"Airspy R2","kind":"iq","ranges":[[24,1700]],"rates":[2.5,10],"bias":true,"gain":"Linearity 12 of 21","src":"https://airspy.com/airspy-r2/"},
+ {"id":"airspy-hf-discovery","name":"Airspy HF+ Discovery","kind":"iq","ranges":[[0.0005,31],[64,260]],"rates":[0.192,0.384,0.768],"bias":false,"gain":"AGC on","src":"https://airspy.com/airspy-hf-discovery/"},
+ {"id":"hackrf","name":"HackRF One","kind":"iq","ranges":[[1,6000]],"rates":[2,4,8,10,12.5,16,20],"bias":true,"gain":"LNA 24 dB, VGA 20 dB, amp off","src":"https://hackrf.readthedocs.io/en/latest/hackrf_one.html"},
+ {"id":"rsp1b","name":"SDRplay RSP1B","kind":"iq","ranges":[[0.001,2000]],"rates":[2,3,4,5,6,8,10],"bias":true,"gain":"AGC on","src":"https://www.sdrplay.com/rsp1b/"},
+ {"id":"rspdx-r2","name":"SDRplay RSPdx-R2","kind":"iq","ranges":[[0.001,2000]],"rates":[2,3,4,5,6,8,10],"bias":true,"gain":"AGC on","src":"https://www.sdrplay.com/rspdxr2/"},
+ {"id":"pluto","name":"ADALM-Pluto","kind":"iq","ranges":[[325,3800]],"rates":[0.6,1,2,3,4],"bias":false,"gain":"AGC (slow attack)","src":"https://wiki.analog.com/university/tools/pluto/users"},
+ {"id":"funcube","name":"FUNcube Dongle Pro+","kind":"iq","ranges":[[0.15,240],[420,1900]],"rates":[0.192],"bias":true,"gain":"LNA on, mixer gain on, IF 15 dB","src":"https://www.funcubedongle.com/?page_id=1201"},
+ {"id":"limesdr-mini","name":"LimeSDR Mini 2.0","kind":"iq","ranges":[[10,3800]],"rates":[1,2,4,8,10,20,30.72],"bias":false,"gain":"","src":"https://limemicro.com/boards/limesdr-mini/"},
+ {"id":"handheld","name":"Handheld / scanner (FM, 2 m and 70 cm)","kind":"audio","ranges":[[136,174],[400,480]],"rates":[],"bias":false,"gain":""},
+ {"id":"custom","name":"","kind":"iq","ranges":[],"rates":[],"bias":false,"gain":""}
+]

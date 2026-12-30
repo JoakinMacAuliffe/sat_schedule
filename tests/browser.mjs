@@ -1,0 +1,104 @@
+// End-to-end checks in Chrome. Set CHROME to your browser's path if it isn't google-chrome.
+// Screenshots go to tests/out/.
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { serve } from '../tools/serve.mjs';
+
+const out = new URL('./out/', import.meta.url).pathname; fs.mkdirSync(out, { recursive: true });
+const server = await serve(0, { prefix: '/sat_schedule/', version: 'test' }); const base = `http://localhost:${server.address().port}/sat_schedule/`;
+const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome' });
+const receivers = JSON.parse(fs.readFileSync(new URL('../site/config/receivers.json', import.meta.url)));
+const software = JSON.parse(fs.readFileSync(new URL('../site/config/software.json', import.meta.url)));
+const seeded = (over) => JSON.stringify({ setup: true, loc: { name: 'Test place', lat: -33.45, lon: -70.67, alt: 570 }, tz: 'America/Santiago', rx: { ...receivers[0], lna: 'none' }, ant: { type: 'vdipole', ranges: [[137, 138], [144, 148], [420, 450]] }, sw: software[1], presets: ['weather', 'amateur'], ...over });
+
+async function open(opts, seed) {
+  const ctx = await browser.newContext({ timezoneId: 'America/Santiago', ...opts });
+  if (seed) await ctx.addInitScript((s) => { if (!localStorage.getItem('sat-schedule.v1')) localStorage.setItem('sat-schedule.v1', s); }, seed);
+  const page = await ctx.newPage(); page.setDefaultTimeout(6000); page.errors = [];
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) page.errors.push(m.text()); });
+  page.on('pageerror', (e) => page.errors.push(String(e)));
+  await page.goto(base);
+  return { ctx, page };
+}
+const fits = async (page, what) => { const [a, b] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert.ok(a <= b, `${what}: page is ${a}px wide in a ${b}px window`); };
+const shot = (page, n, full = false) => page.screenshot({ path: `${out}${n}.png`, fullPage: full });
+const store = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sat-schedule.v1')));
+const next = (page) => page.getByRole('button', { name: 'Next', exact: true });
+
+const flows = {
+  async 'first run, phone 390px, place search'() {
+    const { ctx, page } = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true });
+    await page.getByText('Step 1 of 5').waitFor(); assert.ok(await next(page).isDisabled());
+    await page.route('https://geocoding-api.open-meteo.com/**', (r) => (process.env.LIVE ? r.continue() : r.fulfill({ json: { results: [{ name: 'Valparaíso', admin1: 'Valparaíso', country: 'Chile', latitude: -33.036, longitude: -71.62963, elevation: 15, timezone: 'America/Santiago' }] } })));
+    await page.getByRole('searchbox').fill('Valparaíso'); await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await page.locator('.choice').first().click(); assert.ok((await store(page)).loc.lat < -30); await fits(page, 'location'); await shot(page, '1-location', true); await next(page).click();
+    await page.getByLabel('Receiver', { exact: false }).first().selectOption('rtlsdr-blog'); await fits(page, 'receiver'); await shot(page, '2-receiver', true); await next(page).click();
+    await page.getByLabel('Antenna type').selectOption('vdipole'); assert.ok(await next(page).isDisabled()); await page.getByLabel(/Weather VHF/).check(); await fits(page, 'antenna'); await next(page).click();
+    await page.getByLabel(/Program/).selectOption('satdump'); await next(page).click();
+    await page.getByLabel(/^Weather/).check(); await page.getByRole('button', { name: 'Show my passes' }).click();
+    await page.locator('.hero').waitFor(); await fits(page, 'passes'); await shot(page, '3-passes'); await shot(page, '3-passes-full', true);
+    // A Meteor-M pass, its settings, an override and a reload.
+    await page.locator('.pass', { hasText: /METEOR.*[34]\b/i }).first().click(); await page.getByRole('heading', { name: 'Doppler shift' }).waitFor();
+    const text = await page.locator('main').innerText();
+    for (const x of ['MHz', 'meteor_m2-x_lrpt', '1.024 MS/s', 'cm', 'Horizontal, 120°', 'doesn’t guarantee'.replace('’', "'")]) assert.ok(text.includes(x), `pass page lacks ${x}`);
+    await fits(page, 'pass'); await shot(page, '4-pass', true);
+    await page.getByRole('button', { name: 'Edit Starting gain' }).click(); await page.getByLabel('Starting gain').fill('38 dB'); await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByText('38 dB').waitFor(); await page.reload(); await page.getByText('38 dB').waitFor();
+    await page.getByRole('button', { name: 'Undo my value' }).click(); await page.getByText('30 dB').waitFor();
+    await page.getByRole('button', { name: 'Edit Frequency' }).click(); await page.getByLabel(/Frequency \(MHz\)/).fill('435'); await page.getByRole('button', { name: 'Save' }).click(); await page.getByText("Your antenna isn't set up for 435.000 MHz", { exact: false }).waitFor();
+    await page.getByRole('button', { name: 'Red night mode' }).click(); await page.evaluate(() => scrollTo(0, 0)); await shot(page, '5-red'); assert.equal((await store(page)).theme, 'red');
+    return { ctx, page };
+  },
+  async 'desktop, geolocation, full catalogue'() {
+    const { ctx, page } = await open({ viewport: { width: 1280, height: 900 }, geolocation: { latitude: 64.15, longitude: -21.94 }, permissions: ['geolocation'], timezoneId: 'Atlantic/Reykjavik' });
+    await page.getByRole('button', { name: 'Use my location' }).click(); await page.getByText('Using My location').waitFor(); assert.equal((await store(page)).tz, 'Atlantic/Reykjavik'); await next(page).click();
+    await page.getByLabel('Receiver', { exact: false }).first().selectOption('custom'); assert.ok(await next(page).isDisabled());
+    await page.getByLabel(/Frequency ranges/).fill('nonsense'); await page.getByLabel(/Frequency ranges/).blur(); assert.equal(await page.getByLabel(/Frequency ranges/).getAttribute('aria-invalid'), 'true');
+    await page.getByLabel(/Frequency ranges/).fill('24-1766, 2000-2400'); await page.getByLabel(/Sample rates/).fill('2.4'); await page.getByLabel(/Sample rates/).blur(); await next(page).click();
+    await page.getByLabel('Antenna type').selectOption('yagi'); await page.getByLabel(/70 cm/).check(); await next(page).click();
+    await page.getByLabel(/Program/).selectOption('none'); await next(page).click(); await page.getByRole('button', { name: 'Show my passes' }).click();
+    await page.getByText(/of 17,\d+ satellites$/).waitFor();
+    await page.getByRole('searchbox').fill('25544'); assert.equal(await page.locator('.sat').count(), 1);
+    await page.getByRole('button', { name: /^Add .* to favourites/ }).click();
+    await page.getByRole('searchbox').fill('starlink'); await page.getByLabel(/With an active transmitter/).uncheck(); assert.ok((await page.locator('.sat').count()) >= 40);
+    await page.getByRole('searchbox').fill('100057'); assert.equal(await page.locator('.sat').count(), 1);
+    await page.getByRole('searchbox').fill(''); await page.getByLabel('Mode', { exact: false }).and(page.locator('select')).selectOption('SSTV'); await page.getByLabel('Band', { exact: false }).and(page.locator('select')).selectOption('2m'); assert.ok((await page.locator('.sat').count()) >= 1); await shot(page, '6-satellites');
+    await page.getByRole('link', { name: 'Passes', exact: true }).click(); await page.getByLabel(/Minimum peak/).fill('5'); await page.getByLabel(/Minimum peak/).blur(); await page.locator('.hero').waitFor(); await shot(page, '7-desktop');
+    const at = Date.now(); await page.locator('.hero h1 a').click(); await page.getByRole('heading', { name: 'Doppler shift' }).waitFor(); assert.ok(Date.now() - at < 3000); await page.locator('.dop').hover(); await shot(page, '8-desktop-pass', true);
+    return { ctx, page };
+  },
+  async 'offline after one visit'() {
+    const { ctx, page } = await open({ viewport: { width: 390, height: 844 } }, seeded());
+    await page.locator('.hero').waitFor();
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    for (let i = 0; ; i++) {
+      if (await page.evaluate(async () => (await (await caches.open('sat-data')).keys()).length === 3)) break;
+      assert.ok(i < 60, 'data was never cached'); await page.waitForTimeout(200);
+    }
+    await ctx.setOffline(true); page.errors.length = 0; await page.reload();
+    await page.locator('.hero').waitFor(); await page.getByText("You're offline", { exact: false }).waitFor();
+    assert.ok((await page.locator('.pass').count()) > 10); await shot(page, '9-offline');
+    await page.locator('.hero h1 a').click(); await page.getByRole('heading', { name: 'Settings for this pass' }).waitFor();
+    await page.goto(`${base}#/sats`); await page.getByRole('searchbox').fill('starlink'); await page.getByLabel(/With an active transmitter/).uncheck(); await page.locator('.sat').nth(5).waitFor();
+    page.errors = page.errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e));
+    return { ctx, page };
+  },
+  async '320px, location denied, manual entry, always-visible satellites'() {
+    const { ctx, page } = await open({ viewport: { width: 320, height: 568 }, permissions: [] });
+    await page.getByRole('button', { name: 'Use my location' }).click(); await page.getByText(/denied|couldn't be found/).waitFor();
+    await page.getByLabel('Latitude (°)').fill('-54.8'); await page.getByLabel('Longitude (°)').fill('-68.3'); await page.getByLabel('Altitude (m)').fill('10'); await page.getByLabel('Altitude (m)').blur();
+    assert.ok(!(await next(page).isDisabled())); assert.equal((await store(page)).loc.lat, -54.8);
+    await page.evaluate((s) => { localStorage.setItem('sat-schedule.v1', s); }, seeded({ minEl: 0, onlyOk: false, loc: { name: 'Equator with a rather long place name', lat: 0, lon: -75, alt: 0 } })); await page.reload();
+    await page.locator('.hero').waitFor(); await page.getByText('Always in view', { exact: true }).waitFor();
+    for (const r of ['#/', '#/sats', '#/settings', '#/sat/25544', '#/sat/60133', '#/pass/60133/now']) { await page.goto(base + r); await page.waitForTimeout(300); await fits(page, r); assert.ok(!(await page.locator('main').innerText()).includes('Something went wrong'), r); }
+    await page.goto(`${base}#/`); await page.locator('.hero h1 a').click(); await page.locator('.dop').waitFor(); await fits(page, 'pass'); await page.locator('summary').click(); await fits(page, 'tuning table'); await shot(page, '10-narrow', true);
+    await page.goto(`${base}#/settings`); await page.getByLabel(/Time zone/).selectOption('Asia/Tokyo'); assert.equal((await store(page)).tz, 'Asia/Tokyo'); await shot(page, '11-settings', true);
+    return { ctx, page };
+  },
+};
+
+const res = await Promise.allSettled(Object.entries(flows).map(async ([name, f]) => { const { ctx, page } = await f().catch(async (e) => { for (const [i, c] of browser.contexts().entries()) for (const p of c.pages()) await p.screenshot({ path: `${out}fail-${i}.png` }).catch(() => {}); throw e; }); assert.deepEqual(page.errors, [], 'console'); await ctx.close(); return name; }));
+res.forEach((r, i) => console.log(r.status === 'fulfilled' ? 'ok  ' : 'FAIL', Object.keys(flows)[i], r.reason ? `\n     ${String(r.reason.stack).slice(0, 900)}` : ''));
+await browser.close(); server.close();
+process.exit(res.some((r) => r.status === 'rejected') ? 1 : 0);

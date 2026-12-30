@@ -1,0 +1,15 @@
+[
+ {"id":"none","kind":"none"},
+ {"id":"satdump","name":"SatDump","kind":"decoder"},
+ {"id":"gr-satellites","name":"gr-satellites","kind":"decoder"},
+ {"id":"sdrpp","name":"SDR++","kind":"receiver","modes":{"^(FM|FMN|AFSK|SSTV|DUV|DSTAR|FFSK)\\b":"NFM","^APT\\b":"NFM","^USB\\b":"USB","^LSB\\b":"LSB","^CW\\b":"CW","^AM\\b":"AM"}},
+ {"id":"sdrsharp","name":"SDR#","kind":"receiver","modes":{"^(FM|FMN|AFSK|SSTV|DUV|DSTAR|FFSK)\\b":"NFM","^APT\\b":"WFM","^USB\\b":"USB","^LSB\\b":"LSB","^CW\\b":"CW","^AM\\b":"AM"}},
+ {"id":"gqrx","name":"Gqrx","kind":"receiver","modes":{"^(FM|FMN|AFSK|SSTV|DUV|DSTAR|FFSK|APT)\\b":"Narrow FM","^USB\\b":"USB","^LSB\\b":"LSB","^CW\\b":"CW-U","^AM\\b":"AM"}},
+ {"id":"sdrangel","name":"SDRangel","kind":"receiver","modes":{"^(FM|FMN|SSTV|DUV|FFSK)\\b":"NFM Demodulator","^AFSK 1200\\b":"Packet Demodulator","^APT\\b":"APT Demodulator","^(USB|LSB|CW)\\b":"SSB Demodulator","^AM\\b":"AM Demodulator"}},
+ {"id":"direwolf","name":"Dire Wolf","kind":"decoder","modes":{"^AFSK 1200\\b":"direwolf -B 1200","^FSK AX\\.25 G3RUH 9600\\b":"direwolf -B 9600"}},
+ {"id":"multimon","name":"multimon-ng","kind":"decoder","modes":{"^AFSK 1200\\b":"multimon-ng -a AFSK1200"}},
+ {"id":"noaa-apt","name":"noaa-apt","kind":"decoder","modes":{"^APT\\b":"APT"}},
+ {"id":"sstv","name":"SSTV decoder (QSSTV, MMSSTV, RX-SSTV)","kind":"decoder","modes":{"^SSTV\\b":"SSTV"}},
+ {"id":"fldigi","name":"Fldigi","kind":"decoder","modes":{"^CW\\b":"CW","^PSK31\\b":"BPSK31","^QPSK31\\b":"QPSK31"}},
+ {"id":"custom","name":"","kind":"custom"}
+]

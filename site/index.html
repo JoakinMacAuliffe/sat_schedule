@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://geocoding-api.open-meteo.com https://api.open-meteo.com https://celestrak.org; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#10171f">
+<meta name="description" content="Upcoming satellite passes over your location, with starting points for your SDR and antenna.">
+<title>Pass schedule</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/" data-t="app.title">Pass schedule</a>
+  <span id="where"></span>
+  <button id="night" type="button" aria-pressed="false" data-t-label="app.night"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z"/></svg></button>
+</header>
+<progress id="progress" max="1" value="0" hidden></progress>
+<main id="main"><noscript>This page needs JavaScript.</noscript></main>
+<nav id="nav" hidden data-t-label="nav.main">
+  <a href="#/" data-r="home" data-t="nav.passes">Passes</a>
+  <a href="#/sats" data-r="sats" data-t="nav.sats">Satellites</a>
+  <a href="#/settings" data-r="settings" data-t="nav.settings">Settings</a>
+</nav>
+</body>
+</html>
