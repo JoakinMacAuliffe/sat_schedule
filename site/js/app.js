@@ -1,9 +1,10 @@
 import { loadText, t } from './i18n.js';
 import { state, save, reset } from './store.js';
-import { db, loadCore, loadRest, nameOf, refreshFavourites, FRESH_MAX } from './data.js';
+import { db, loadCore, loadRest, refreshFavourites, FRESH_MAX } from './data.js';
 import { cfg, loadConfig, editors, ready, PRESETS } from './setup.js';
 import { toSatrec, observer, look, track, epochMs, sunElevation, light, doppler } from './orbit.js';
-import { settings, rankTx, canReceive, centre, rangesCover } from './radio.js';
+import { settings, canReceive, centre, rangesCover } from './radio.js';
+import { nameOf, otherNames, matchText, warningOf, eventAt, orderTx, pickTx } from './overrides.js';
 import { antennaAdvice } from './advice.js';
 import { skyPlot, dopplerPlot } from './plots.js';
 import { h, time, day, stamp, span, ago, num, mhz, width, rateText, deg, compass, field, select, check } from './ui.js';
@@ -76,9 +77,12 @@ const bearing = (x) => `${compass(x)} (${deg(x)})`;
 const adviceText = (l) => t(l.k, { ...vars(l), ...Object.fromEntries(['a', 'b', 'c', 'az'].filter((k) => l[k] !== undefined).map((k) => [k, bearing(l[k])])), el: l.el !== undefined ? num(l.el) : '' });
 const warning = (w) => h('li', { class: `warn lv-${w.level}` }, h('b', {}, t(`level.${w.level}`)), ' ', t(w.k, vars(w)));
 
-const chosenTx = (s) => { const r = rankTx(s, env()); return r.find((x) => x.id === state.txSel[s.n]) || r[0]; };
+const chosenTx = (s, p) => pickTx(s, env(), p.tca, state.txSel[s.n]);
+const link = (url, text) => h('a', { href: url, rel: 'noopener' }, text);
+const known = (s) => { const w = warningOf(s); return w && h('ul', { class: 'warns' }, h('li', { class: 'warn lv-warn' }, h('b', {}, t('level.warn')), ` ${w.text} `, h('span', { class: 'hint' }, t('warn.dated', { date: w.date }), ' ', link(w.source, t('source'))))); };
+const knownShort = (s) => { const w = warningOf(s); return w && h('span', { class: 'p-warn' }, `${t('level.warn')} ${w.text}`); };
 function plan(s, p, pts) {
-  const tx = chosenTx(s);
+  const tx = chosenTx(s, p);
   if (!tx) return null;
   const key = `${s.n}:${tx.id}`;
   const maxRate = Math.max(0, ...pts.map((x) => Math.abs(x.rr || 0)));
@@ -108,13 +112,14 @@ function hero(p) {
       h('dl', { class: 'three' }, [['start', p.aos, 0, p.azAos], ['peak', p.tca, p.maxEl, p.azTca], ['end', p.los, 0, p.azLos]].map(([k, ms, el, az]) => h('div', {}, h('dt', {}, t(`p.${k}`)), h('dd', {}, h('b', {}, time(ms)), h('span', {}, k === 'peak' ? `${deg(el)} ${compass(az)}` : compass(az)))))),
       h('p', { class: 'sub' }, `${day(p.aos)}, ${t(`light.${lightOf(p)}`)}`),
       pl ? h('p', { class: 'sub strong' }, `${mhz(pl.freq.v)}, ${pl.mode.v || t('unknown')}`) : h('p', { class: 'sub' }, t('tx.none')),
+      known(s),
       bad.length ? h('ul', { class: 'warns' }, bad.map(warning)) : null,
       h('a', { class: 'btn', href: href(p) }, t('next.open'))),
     h('div', { class: 'hero-sky' }, sky));
 }
 
 function passRow(p) {
-  const s = db.byId.get(p.n); const o = overlaps(p); const l = lightOf(p); const tx = chosenTx(s);
+  const s = db.byId.get(p.n); const o = overlaps(p); const l = lightOf(p); const tx = chosenTx(s, p);
   const ok = tx && canReceive(tx, state.rx, state.ant) && tx.on;
   return h('li', {}, h('a', { class: `pass${live(p) ? ' live' : ''}`, href: href(p) },
     h('span', { class: 'p-time' }, h('b', {}, time(p.aos)), h('span', {}, time(p.los))),
@@ -122,6 +127,7 @@ function passRow(p) {
       h('span', {}, `${dirs(p)}, ${t(`light.${l}`).toLowerCase()}`),
       h('span', {}, live(p) ? [t('next.ends'), ' ', until(p.los)] : [t('next.starts'), ' ', until(p.aos)]),
       o.length > 0 && h('span', { class: 'p-over' }, t(o.length > 1 ? 'p.overlapsMore' : 'p.overlaps', { name: nameOf(db.byId.get(o[0].n)), n: o.length - 1 })),
+      knownShort(s),
       !ok && h('span', { class: 'p-no' }, t(tx ? (tx.on ? 'p.cant' : 'p.inactive') : 'tx.none'))),
     h('span', { class: 'p-el' }, h('b', {}, deg(p.maxEl)), h('span', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${(p.maxEl / 90) * 100}%` } })))));
 }
@@ -153,7 +159,7 @@ function passesView() {
   const al = result.always.filter((a) => a.el >= state.minEl);
   if (al.length) {
     out.push(h('h2', {}, t('always.title')), h('p', { class: 'hint' }, t('always.hint')), h('ul', { class: 'passes' }, al.map((a) => h('li', {}, h('a', { class: 'pass', href: `#/pass/${a.n}/now` },
-      h('span', { class: 'p-main' }, h('strong', {}, nameOf(db.byId.get(a.n))), h('span', {}, t('always.at', { az: bearing(a.az) }))), h('span', { class: 'p-el' }, h('b', {}, deg(a.el))))))));
+      h('span', { class: 'p-main' }, h('strong', {}, nameOf(db.byId.get(a.n))), h('span', {}, t('always.at', { az: bearing(a.az) })), knownShort(db.byId.get(a.n))), h('span', { class: 'p-el' }, h('b', {}, deg(a.el))))))));
   }
   if (result.failed.length) out.push(h('p', { class: 'hint' }, t('list.failed', { names: result.failed.map((n) => nameOf(db.byId.get(n))).join(', ') })));
   out.push(dataLine());
@@ -207,7 +213,7 @@ function passView([n, at]) {
   const age = (now() - epochMs(s.gp)) / 86400e3;
   tick = () => sky?.setNow(live(p) ? look(rec, obs, now()) : null);
   const out = [back, h('header', { class: 'title' }, h('h1', {}, nameOf(s)), star(s)),
-    h('p', { class: 'sub' }, h('a', { href: `#/sat/${s.n}` }, t('sat.number', { n: s.n })), s.c && s.s && s.c !== s.s ? `, ${s.c}` : '')];
+    h('p', { class: 'sub' }, h('a', { href: `#/sat/${s.n}` }, t('sat.number', { n: s.n })), otherNames(s).map((x) => `, ${x}`)), known(s)];
   if (p.always) out.push(h('p', {}, t('always.at', { az: bearing(p.azAos) }), `, ${t('p.elevation')} ${deg(p.maxEl)}`));
   else {
     const o = overlaps(p);
@@ -225,8 +231,10 @@ function passView([n, at]) {
   if (!pl) out.push(h('p', { class: 'empty' }, t('tx.noneLong')));
   else {
     const o = state.ovr[pl.key] || {};
-    const opts = rankTx(s, env()).map((x) => [x.id, `${mhz(centre(x))} ${x.m || '?'}: ${x.d}${x.on ? '' : ` (${t('tx.off')})`}`]);
+    const event = eventAt(s, p.tca);
+    const opts = orderTx(s, env(), p.tca).map((x) => [x.id, `${mhz(centre(x))} ${x.m || '?'}: ${x.d}${x.on ? '' : ` (${t('tx.off')})`}`]);
     out.push(field(t('tx.pick'), select(opts, pl.tx.id, (id) => { save({ txSel: { ...state.txSel, [s.n]: id } }); render(true); }), t('tx.updated', { date: pl.tx.up || '?' })),
+      event && h('p', { class: 'note' }, t('event.on', { name: event.name, a: event.start, b: event.end }), ' ', event.source && link(event.source, t('source'))),
       h('ul', { class: 'warns' }, pl.warn.map(warning)),
       h('div', { class: 'sets' },
         row('freq', t('set.freq'), pl.freq, mhz, pl.freq.over, pl.key),
@@ -265,23 +273,21 @@ function passView([n, at]) {
 const q = { text: '', band: '', mode: '', cat: '', only: true, fav: false, n: 40 };
 const modeGroup = (m) => (m || '').split(' ')[0];
 function matches() {
-  const w = q.text.toLowerCase().split(/\s+/).filter(Boolean); const cat = db.cats.indexOf(q.cat); const band = cfg.antennas.bands.find((b) => b.id === q.band);
+  const cat = db.cats.indexOf(q.cat); const band = cfg.antennas.bands.find((b) => b.id === q.band);
   return db.sats.filter((s) => {
     if (q.fav && !state.favs.includes(s.n)) return false;
     if (q.only && !s.tx?.some((x) => x.on)) return false;
     if (cat >= 0 && !s.cat?.includes(cat)) return false;
     if ((band || q.mode) && !s.tx?.some((x) => (!q.only || x.on) && (!band || rangesCover([band.r], centre(x))) && (!q.mode || modeGroup(x.m) === q.mode))) return false;
-    if (!w.length) return true;
-    const hay = `${s.n} ${s.s || ''} ${s.c || ''} ${s.alt || ''}`.toLowerCase().replaceAll('-', ' ');
-    return w.every((x) => hay.includes(x.replaceAll('-', ' ')));
-  });
+    return true;
+  }).map((s) => [matchText(s, q.text), s]).filter((x) => x[0]).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
 }
 function satRow(s) {
-  const best = s.tx?.length ? rankTx(s, env()) : [];
+  const best = s.tx?.length ? orderTx(s, env(), now()) : [];
   const act = best.filter((x) => x.on);
-  return h('li', { class: 'sat' }, star(s), h('a', { href: `#/sat/${s.n}` }, h('strong', {}, nameOf(s)), h('span', {}, `${s.n}${s.c && s.s && s.c !== s.s ? `, ${s.c}` : ''}`),
+  return h('li', { class: 'sat' }, star(s), h('a', { href: `#/sat/${s.n}` }, h('strong', {}, nameOf(s)), h('span', {}, [s.n, ...otherNames(s)].join(', ')),
     h('span', {}, act.length ? `${act.slice(0, 2).map((x) => `${mhz(centre(x))} ${x.m}`).join(', ')}${act.length > 2 ? ` ${t('sats.more', { n: act.length - 2 })}` : ''}` : t(best.length ? 'sats.offOnly' : 'tx.none')),
-    !s.gp && h('span', { class: 'p-no' }, t('sat.noOrbit'))));
+    knownShort(s), !s.gp && h('span', { class: 'p-no' }, t('sat.noOrbit'))));
 }
 function satsView() {
   const list = h('ul', { class: 'sats' }); const count = h('p', { class: 'hint', role: 'status' }); const more = h('div', {}); let restFailed = false;
@@ -323,9 +329,9 @@ function satView([n]) {
   };
   if (s.gp) search([s], state.hours, state.minEl).then((r) => { Object.assign(satPasses, { n: s.n, list: r.passes, always: r.always[0] || null }); show(); }).catch(() => box.replaceChildren(h('p', {}, t('err.calc'))));
   else box.replaceChildren(h('p', { class: 'hint' }, t('sat.noOrbit')));
-  const txs = s.tx?.length ? rankTx(s, env()) : [];
+  const txs = s.tx?.length ? orderTx(s, env(), now()) : [];
   return [back, h('header', { class: 'title' }, h('h1', {}, nameOf(s)), star(s)),
-    h('p', { class: 'sub' }, [t('sat.number', { n: s.n }), s.c !== nameOf(s) ? s.c : '', s.alt].filter(Boolean).join(', ')),
+    h('p', { class: 'sub' }, [...new Set([t('sat.number', { n: s.n }), ...otherNames(s), ...(s.alt || '').split(', ')])].filter((x) => x && x !== nameOf(s)).join(', ')), known(s),
     h('h2', {}, t('sat.passes')), box,
     h('h2', {}, t('sat.tx')), txs.length ? [h('p', { class: 'hint' }, t('warn.active')), h('ul', { class: 'txs' }, txs.map((x) => h('li', { class: x.on ? '' : 'off' }, h('b', {}, x.hi ? `${mhz(x.f)} – ${mhz(x.hi)}` : mhz(centre(x))), h('span', {}, [x.m || t('unknown'), x.b && t('tx.baud', { b: num(x.b) }), t(x.on ? 'tx.on' : 'tx.off')].filter(Boolean).join(', ')), h('span', {}, x.d), h('span', { class: 'hint' }, t('tx.updated', { date: x.up || '?' })))))] : h('p', { class: 'hint' }, t('tx.noneLong')),
     h('footer', { class: 'data' }, s.gp && h('p', {}, t('data.epoch', { age: ago(epochMs(s.gp)) })), s.sid && h('p', {}, h('a', { href: `https://db.satnogs.org/satellite/${encodeURIComponent(s.sid)}` }, t('sat.db'))))];

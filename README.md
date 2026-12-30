@@ -68,10 +68,33 @@ It fails if any pass is missing or differs by more than 2 minutes or 2°.
 ## Changing things
 
 - **Devices, antennas, programs:** edit the JSON files in `site/config/`.
+- **Single satellites:** edit `site/config/satellites.json` (see below).
 - **Language:** copy `site/i18n/en.json`, translate the values, add the code to `LANGS` in
   `site/js/i18n.js`, and add the file to the list in `site/sw.js`.
 - **Decoder data:** `node tools/build-decoders.mjs <SatDump clone> <gr-satellites clone>`.
 - **satellite.js:** update the version in `package.json`, then `npm install && npm run vendor`.
+
+### Corrections for single satellites
+
+`site/config/satellites.json` is keyed by catalogue number. The scheduled refresh never touches it.
+Every field is optional:
+
+```json
+"12345": {
+  "name": "Common name, shown instead of the database name",
+  "prefer": { "mhz": 137.9, "mode": "LRPT", "baud": 72000 },
+  "avoid": { "mode": "SSTV" },
+  "warning": { "text": "What is wrong.", "date": "2026-12-30", "source": "https://..." },
+  "events": [{ "name": "Event", "start": "2026-12-31", "end": "2027-01-07",
+               "prefer": { "mhz": 437.55, "mode": "SSTV" }, "source": "https://..." }]
+}
+```
+
+- `prefer` and `avoid` match SatNOGS DB entries on all the fields you give. A preferred transmitter is
+  the default if it's listed active and your equipment can receive it. A choice saved by the user wins.
+- During an event, its `prefer` applies and `avoid` doesn't. What counts is the time of the pass, not
+  the time you look. Dates are whole UTC days; you can also give a time, such as `2026-12-31T12:00Z`.
+- Check a warning's source now and then, and remove the warning once the problem is over.
 
 ## Limits
 

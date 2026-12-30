@@ -84,6 +84,25 @@ const flows = {
     page.errors = page.errors.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e));
     return { ctx, page };
   },
+  async 'corrections: names, search, warnings, saved choice, 320px'() {
+    const { ctx, page } = await open({ viewport: { width: 320, height: 640 }, serviceWorkers: 'block' }, seeded({ presets: [], favs: [43017, 57166, 25544], minEl: 0, onlyOk: false }));
+    // The shipped config may have no warning at all, so add one here.
+    await page.route('**/config/satellites.json', async (r) => { const j = await (await r.fetch()).json(); j[57166].warning = { text: 'Test warning for this satellite.', date: '2026-12-30', source: 'https://example.org/report' }; await r.fulfill({ json: j }); });
+    await page.reload(); await page.locator('.hero').waitFor();
+    const row = page.locator('.pass', { hasText: 'METEOR M2-3' }).first(); assert.match(await row.innerText(), /Caution: Test warning/); await fits(page, 'list with warning'); await row.scrollIntoViewIfNeeded(); await shot(page, '12-warning-list');
+    assert.ok(!(await page.locator('.pass', { hasText: 'AO-91' }).first().innerText()).includes('Test warning'));
+    assert.match(await page.locator('.pass', { hasText: 'AO-91' }).first().innerText(), /Caution: Not heard in recent AMSAT reports/);
+    await row.click(); await page.getByText('Test warning', { exact: false }).waitFor(); assert.equal(await page.getByRole('link', { name: 'Source' }).first().getAttribute('href'), 'https://example.org/report');
+    const text = await page.locator('main').innerText(); assert.ok(text.includes('Reported 2026-12-30') && text.includes('137.900 MHz')); await fits(page, 'pass with warning'); await shot(page, '13-warning-pass');
+    await page.goto(`${base}#/`); await page.locator('.pass', { hasText: 'AO-91' }).first().click();
+    await page.getByText('Its battery is failing', { exact: false }).waitFor(); assert.equal(await page.getByRole('link', { name: 'Source' }).first().getAttribute('href'), 'https://www.amsat.org/status/');
+    const menu = page.getByLabel(/^Transmitter/); assert.match(await menu.locator('option:checked').innerText(), /FM: Mode U\/V FM Voice/);
+    await menu.selectOption({ label: await menu.locator('option', { hasText: 'DUV' }).innerText() }); await page.reload(); await menu.waitFor(); assert.match(await menu.locator('option:checked').innerText(), /DUV/);
+    await page.goto(`${base}#/sats`);
+    for (const [q, name] of [['AO-91', 'AO-91'], ['fox-1b', 'AO-91'], ['DOSAAF', 'RS-44'], ['SO-50', 'SO-50']]) { await page.getByRole('searchbox').fill(q); await page.locator('.sat').first().locator('strong', { hasText: name }).waitFor(); }
+    page.errors = page.errors.filter((e) => !/registration blocked by Playwright/.test(e));
+    return { ctx, page };
+  },
   async '320px, location denied, manual entry, always-visible satellites'() {
     const { ctx, page } = await open({ viewport: { width: 320, height: 568 }, permissions: [] });
     await page.getByRole('button', { name: 'Use my location' }).click(); await page.getByText(/denied|couldn't be found/).waitFor();

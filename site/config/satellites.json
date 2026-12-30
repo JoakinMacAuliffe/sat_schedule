@@ -1,0 +1,27 @@
+{
+  "25544": {
+    "avoid": { "mode": "SSTV" },
+    "events": [
+      {
+        "name": "ARISS Series 36, Holidays 2026",
+        "start": "2026-12-31",
+        "end": "2027-01-07",
+        "prefer": { "mhz": 437.55, "mode": "SSTV" },
+        "source": "https://www.ariss.org/upcoming-sstv-events.html"
+      }
+    ]
+  },
+  "27607": { "name": "SO-50" },
+  "43017": {
+    "name": "AO-91",
+    "prefer": { "mhz": 145.96, "mode": "FM" },
+    "warning": {
+      "text": "Not heard in recent AMSAT reports. Its battery is failing, so it only works in sunlight.",
+      "date": "2026-12-30",
+      "source": "https://www.amsat.org/status/"
+    }
+  },
+  "44909": { "name": "RS-44" },
+  "57166": { "prefer": { "mhz": 137.9, "mode": "LRPT", "baud": 72000 } },
+  "59051": { "prefer": { "mhz": 137.9, "mode": "LRPT", "baud": 72000 } }
+}

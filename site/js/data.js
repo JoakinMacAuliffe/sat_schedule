@@ -50,8 +50,6 @@ export async function loadRest() {
   db.restLoaded = true;
 }
 
-export const nameOf = (s) => s.s || s.c || `#${s.n}`;
-
 const KEYS = ['EPOCH', 'MEAN_MOTION', 'ECCENTRICITY', 'INCLINATION', 'RA_OF_ASC_NODE', 'ARG_OF_PERICENTER', 'MEAN_ANOMALY', 'BSTAR', 'MEAN_MOTION_DOT', 'MEAN_MOTION_DDOT'];
 export const FRESH_MAX = 10;
 /** Newer orbits for favourites straight from CelesTrak: at most once per 2 h each, stops at the first error. */

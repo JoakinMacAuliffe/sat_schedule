@@ -80,7 +80,7 @@ nav a[aria-current] { color: var(--text); font-weight: 700; border-top-color: va
 .pass.live { box-shadow: inset 3px 0 var(--track); padding-left: .75rem; }
 .p-time { flex: 0 0 3.4rem; font-variant-numeric: tabular-nums; } .p-time b, .p-time span { display: block; } .p-time span { color: var(--soft); font-size: .85rem; }
 .p-main { flex: 1; min-width: 0; } .p-main > * { display: block; } .p-main span { font-size: .85rem; color: var(--soft); } .p-main span span { display: inline; font-variant-numeric: tabular-nums; }
-.p-main .p-no, .sat .p-no { color: var(--bad); } .p-main .p-over { color: var(--warn); }
+.p-main .p-no, .sat .p-no { color: var(--bad); } .p-main .p-over, .p-main .p-warn, .sat .p-warn { color: var(--warn); }
 .p-el { flex: 0 0 3.4rem; text-align: right; font-size: 1.1rem; }
 .bar { display: block; height: 4px; margin-top: .3rem; border-radius: 2px; background: var(--raise); overflow: hidden; } .bar i { display: block; height: 100%; background: var(--track); }
 .empty { background: var(--panel); border-radius: 14px; padding: 1.5rem; margin-top: 1rem; } .empty .btn { margin-top: 1rem; }

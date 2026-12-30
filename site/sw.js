@@ -4,8 +4,8 @@ const VERSION = 'dev';
 const SHELL = `sat-shell-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'i18n/en.json',
-  'js/advice.js', 'js/antenna.js', 'js/app.js', 'js/data.js', 'js/i18n.js', 'js/orbit.js', 'js/plots.js', 'js/radio.js', 'js/setup.js', 'js/store.js', 'js/ui.js', 'js/worker.js',
-  'config/antennas.json', 'config/decoders.json', 'config/receivers.json', 'config/software.json', 'vendor/satellite.js',
+  'js/advice.js', 'js/antenna.js', 'js/app.js', 'js/data.js', 'js/i18n.js', 'js/orbit.js', 'js/overrides.js', 'js/plots.js', 'js/radio.js', 'js/setup.js', 'js/store.js', 'js/ui.js', 'js/worker.js',
+  'config/antennas.json', 'config/decoders.json', 'config/receivers.json', 'config/satellites.json', 'config/software.json', 'vendor/satellite.js',
   'fonts/b612-latin-400-normal.woff2', 'fonts/b612-latin-700-normal.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
 ];
 

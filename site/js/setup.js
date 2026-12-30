@@ -3,12 +3,14 @@ import { t } from './i18n.js';
 import { state, save } from './store.js';
 import { h, fill, field, select, check, num } from './ui.js';
 import { db } from './data.js';
+import { setOverrides } from './overrides.js';
 
 export const cfg = {};
 export async function loadConfig() {
-  const names = ['receivers', 'antennas', 'software', 'decoders'];
+  const names = ['receivers', 'antennas', 'software', 'decoders', 'satellites'];
   const all = await Promise.all(names.map(async (n) => (await fetch(`config/${n}.json`)).json()));
   names.forEach((n, i) => { cfg[n] = all[i]; });
+  setOverrides(cfg.satellites);
 }
 export const PRESETS = ['weather', 'amateur', 'stations'];
 
