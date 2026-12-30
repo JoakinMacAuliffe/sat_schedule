@@ -95,7 +95,7 @@ const flows = {
     await page.waitForTimeout(1200); // the list is redrawn once in its first second
     const row = passOf(page, 'METEOR M2-3').first(); assert.match(await row.innerText(), /Caution: Test warning/); await fits(page, 'list with warning'); await row.scrollIntoViewIfNeeded(); await shot(page, '12-warning-list');
     assert.ok(!(await passOf(page, 'AO-91').first().innerText()).includes('Test warning'));
-    assert.match(await passOf(page, 'AO-91').first().innerText(), /Caution: Not heard in recent AMSAT reports/);
+    assert.match(await passOf(page, 'AO-91').first().innerText(), /Caution: Telemetry heard on 29 December, but voice not in recent AMSAT reports/);
     await row.click(); await page.getByRole('heading', { name: 'Settings for this pass' }).waitFor(); await page.getByText('Test warning', { exact: false }).waitFor(); assert.equal(await page.getByRole('link', { name: 'Source' }).first().getAttribute('href'), 'https://example.org/report');
     const text = await page.locator('main').innerText(); assert.ok(text.includes('Reported 2026-12-30') && text.includes('137.900 MHz')); await fits(page, 'pass with warning'); await shot(page, '13-warning-pass');
     await page.goto(`${base}#/`); await passOf(page, 'AO-91').first().click();

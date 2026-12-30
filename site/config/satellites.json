@@ -22,7 +22,7 @@
     "name": "AO-91",
     "prefer": { "mhz": 145.96, "mode": "FM" },
     "warning": {
-      "text": "Not heard in recent AMSAT reports. Its battery is failing, so it only works in sunlight.",
+      "text": "Telemetry heard on 29 December, but voice not in recent AMSAT reports. Its battery is failing, so it only works in sunlight.",
       "date": "2026-12-30",
       "source": "https://www.amsat.org/status/"
     }
