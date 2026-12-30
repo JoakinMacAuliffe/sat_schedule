@@ -5,6 +5,7 @@ import path from 'node:path';
 import { armLength, bestWireOrientation, wireGain } from '../site/js/antenna.js';
 import { settings, bandwidth, satdumpPipeline, rankTx, decoder } from '../site/js/radio.js';
 import { sunElevation, doppler, toSatrec, observer, findPasses, track } from '../site/js/orbit.js';
+import { nearest } from '../site/js/places.js';
 import { antennaAdvice } from '../site/js/advice.js';
 
 const site = new URL('../site/', import.meta.url);
@@ -14,6 +15,12 @@ const sat = (n) => core.sats.find((s) => s.n === n);
 const rx = receivers.find((r) => r.id === 'rtlsdr-blog'); const sw = (id) => software.find((s) => s.id === id);
 const ant = { type: 'vdipole', ranges: [[137, 138]] };
 const tx = (o) => ({ id: 'x', d: '', f: 137.9e6, m: 'LRPT', on: 1, sv: 'Meteorological', up: '2025-01-01', ...o });
+
+test('nearest town, also across the date line and far from anywhere', () => {
+  const list = 'Aville\t-33000\t-71000\nBtown\t-33100\t-71000\nEast\t-17000\t179950\nWest\t-17000\t-179500';
+  assert.equal(nearest(list, -33.02, -71).name, 'Aville'); assert.ok(Math.abs(nearest(list, -33.02, -71).km - 2.2) < 0.1); assert.equal(nearest(list, -17, -179.98).name, 'East'); assert.equal(nearest(list, 80, 0), null);
+  const real = fs.readFileSync(new URL('data/places.txt', site), 'utf8'); assert.equal(nearest(real, 64.147, -21.94).name, 'Reykjavík'); assert.equal(nearest(real, -33.4489, -70.6693).name, 'Santiago');
+});
 
 test('dipole arm length', () => { assert.ok(Math.abs(armLength(137.1e6) - 0.52006) < 1e-4); });
 

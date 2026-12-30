@@ -1,4 +1,5 @@
 // Equipment and location forms, shared by first-run setup and Settings. Each saves as you go.
+import { placeName } from './places.js';
 import { t } from './i18n.js';
 import { state, save } from './store.js';
 import { h, fill, field, select, check, num } from './ui.js';
@@ -36,6 +37,19 @@ export const ready = {
   ant: () => !!state.ant && state.ant.ranges.length > 0, sw: () => !!state.sw, sats: () => true,
 };
 
+/**
+ * Replaces "My location" with the name of the nearest town, or with the coordinates if there's none.
+ * Without a connection it stays as it is, and the next visit tries again.
+ */
+export async function nameLocation() {
+  const L = state.loc;
+  if (L?.name !== t('loc.mine')) return false;
+  const p = await placeName(L.lat, L.lon);
+  if (state.loc.name !== L.name || state.loc.lat !== L.lat || state.loc.lon !== L.lon) return false; // changed meanwhile
+  save({ loc: { ...state.loc, name: p ? (p.near ? t('loc.near', { name: p.name }) : p.name) : `${num(L.lat, 3)}, ${num(L.lon, 3)}` } });
+  return true;
+}
+
 function locEditor(changed) {
   const box = h('div', { class: 'editor' });
   const msg = h('p', { class: 'msg', role: 'status' });
@@ -64,6 +78,7 @@ function locEditor(changed) {
     navigator.geolocation.getCurrentPosition(({ coords: c }) => {
       say(msg, c.altitude === null ? t('loc.noAlt') : '');
       set({ name: t('loc.mine'), lat: Number(c.latitude.toFixed(4)), lon: Number(c.longitude.toFixed(4)), alt: Math.round(c.altitude || 0) }, Intl.DateTimeFormat().resolvedOptions().timeZone);
+      nameLocation().then((ok) => { if (ok) { draw(); changed(); } }).catch((e) => console.warn('No place name:', e.message));
     }, (e) => say(msg, t(e.code === 1 ? 'loc.denied' : 'loc.geoFail'), true), { timeout: 15000, maximumAge: 600000 });
   };
   const lookupAlt = async () => {

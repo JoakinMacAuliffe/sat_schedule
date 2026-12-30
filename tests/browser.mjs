@@ -55,7 +55,7 @@ const flows = {
   },
   async 'desktop, geolocation, full catalogue'() {
     const { ctx, page } = await open({ viewport: { width: 1280, height: 900 }, geolocation: { latitude: 64.15, longitude: -21.94 }, permissions: ['geolocation'], timezoneId: 'Atlantic/Reykjavik' });
-    await page.getByRole('button', { name: 'Use my location' }).click(); await page.getByText('Using My location').waitFor(); assert.equal((await store(page)).tz, 'Atlantic/Reykjavik'); await next(page).click();
+    await page.getByRole('button', { name: 'Use my location' }).click(); await page.getByText('Using Reykjavík').waitFor(); assert.equal(await page.locator('#where').innerText(), 'Reykjavík'); assert.equal((await store(page)).tz, 'Atlantic/Reykjavik'); await next(page).click();
     await page.getByLabel('Receiver', { exact: false }).first().selectOption('custom'); assert.ok(await next(page).isDisabled());
     await page.getByLabel(/Frequency ranges/).fill('nonsense'); await page.getByLabel(/Frequency ranges/).blur(); assert.equal(await page.getByLabel(/Frequency ranges/).getAttribute('aria-invalid'), 'true');
     await page.getByLabel(/Frequency ranges/).fill('24-1766, 2000-2400'); await page.getByLabel(/Sample rates/).fill('2.4'); await page.getByLabel(/Sample rates/).blur(); await next(page).click();
@@ -134,6 +134,11 @@ const flows = {
     await page.locator('.hero').waitFor(); await page.route('**/data/core.json', async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.continue(); });
     await page.evaluate(() => caches.delete('sat-data')); await page.reload(); await page.waitForTimeout(1800); assert.ok(!(await page.locator('main').innerText()).includes('Something went wrong')); await page.locator('.hero').waitFor();
     page.errors = page.errors.filter((e) => !/registration blocked by Playwright/.test(e));
+    return { ctx, page };
+  },
+  async 'a saved "My location" gets its real name'() {
+    const { ctx, page } = await open({ viewport: { width: 320, height: 640 } }, seeded({ loc: { name: 'My location', lat: -33.036, lon: -71.62963, alt: 15 } }));
+    await page.locator('#where', { hasText: 'Valparaíso' }).waitFor(); const { loc } = await store(page); assert.deepEqual(loc, { name: 'Valparaíso', lat: -33.036, lon: -71.62963, alt: 15 }); await fits(page, 'place name'); await shot(page, '21-place');
     return { ctx, page };
   },
   async 'only starred satellites'() {

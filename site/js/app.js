@@ -3,7 +3,7 @@ import { state, save, reset, reread, onSave, syncStore } from './store.js';
 import { createSync, SYNCED } from './sync.js';
 import { syncForm, syncText } from './sync-form.js';
 import { db, loadCore, loadRest, loadHistory, refreshFavourites, FRESH_MAX } from './data.js';
-import { cfg, loadConfig, editors, ready, PRESETS } from './setup.js';
+import { nameLocation, cfg, loadConfig, editors, ready, PRESETS } from './setup.js';
 import { toSatrec, observer, look, track, epochMs, sunElevation, light, doppler } from './orbit.js';
 import { settings, canReceive, centre, rangesCover } from './radio.js';
 import { nameOf, otherNames, matchText, warningOf, eventAt, orderTx, pickTx } from './overrides.js';
@@ -467,6 +467,7 @@ async function start() {
   if (state.setup && state.favs.some((n) => !db.byId.has(n))) await loadRest().catch(console.error);
   render();
   if (state.setup) compute().catch(console.error);
+  nameLocation().then((ok) => { if (ok) head(); }).catch(() => {});
   // Fetch the rest of the catalogue once idle so it's there offline too.
   setTimeout(() => { loadRest().catch(() => {}); loadHistory().catch(() => {}); }, 4000);
 }
