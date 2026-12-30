@@ -4,7 +4,7 @@ import { createSync, merge, clean, same } from '../site/js/sync.js';
 import { fakeGitHub } from './fake-github.mjs';
 
 const rx = (name) => ({ id: 'x', name, kind: 'iq', ranges: [[24, 1766]], rates: [2.4], gain: '30 dB', bias: true, lna: 'none' });
-const setup = (o) => ({ setup: true, loc: { name: 'Home', lat: -33, lon: -70, alt: 500 }, tz: 'America/Santiago', rx: rx('Laptop SDR'), ant: { type: 'yagi', ranges: [[144, 148]] }, sw: { id: 'none', kind: 'none', name: '' }, favs: [1, 2], presets: ['weather'], hours: 72, minEl: 25, onlyOk: true, txSel: {}, ovr: {}, theme: 'red', fresh: { 1: {} }, ...o });
+const setup = (o) => ({ setup: true, loc: { name: 'Home', lat: -33, lon: -70, alt: 500 }, tz: 'America/Santiago', rx: rx('Laptop SDR'), ant: { type: 'yagi', ranges: [[144, 148]] }, sw: { id: 'none', kind: 'none', name: '' }, favs: [1, 2], presets: ['weather'], hours: 72, minEl: 25, onlyOk: true, onlyFav: true, txSel: {}, ovr: {}, theme: 'red', fresh: { 1: {} }, ...o });
 const blank = () => setup({ setup: false, loc: null, rx: null, ant: null, sw: null, favs: [], presets: [] });
 function device(gh, state) {
   let rec = null; const d = { state, log: [], offline: false };
@@ -16,7 +16,7 @@ const pair = async (place = false) => { const gh = fakeGitHub(); const a = devic
 test('a new phone receives the laptop setup, without location or device-only data', async () => {
   const { gh, a, b } = await pair();
   assert.equal(gh.gists.length, 1); assert.equal(gh.gists[0].public, false);
-  for (const k of ['rx', 'ant', 'sw', 'favs', 'presets', 'hours']) assert.deepEqual(b.state[k], a.state[k], k);
+  for (const k of ['rx', 'ant', 'sw', 'favs', 'presets', 'hours', 'onlyFav']) assert.deepEqual(b.state[k], a.state[k], k);
   assert.equal(b.state.loc, null);
   const raw = JSON.stringify(gh.gists); for (const x of ['Home', 'Santiago', 'theme', 'fresh', 'good']) assert.ok(!raw.includes(x), x);
 });

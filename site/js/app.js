@@ -33,7 +33,7 @@ const search = (sats, hours, minEl, progress) => new Promise((ok, fail) => {
 const env = () => ({ rx: state.rx, ant: state.ant, sw: state.sw, dec: cfg.decoders });
 const receivable = (s) => (s.tx || []).some((x) => x.on && canReceive(x, state.rx, state.ant));
 function tracked() {
-  const cats = state.presets.map((p) => db.cats.indexOf(p));
+  const cats = state.onlyFav ? [] : state.presets.map((p) => db.cats.indexOf(p));
   const set = new Set(state.favs);
   for (const s of db.sats) if (s.cat?.some((c) => cats.includes(c)) && s.tx?.some((x) => x.on)) set.add(s.n);
   return [...set].map((n) => db.byId.get(n)).filter((s) => s && (!state.onlyOk || state.favs.includes(s.n) || receivable(s)));
@@ -141,7 +141,8 @@ function filters() {
   return h('div', { class: 'filters' },
     field(t('f.window'), select([6, 12, 24, 48, 72, 120, 168, 240].map((x) => [x, x < 48 ? t('f.hours', { n: x }) : t('f.days', { n: x / 24 })]), state.hours, (v) => go({ hours: Number(v) }))),
     field(t('f.minEl'), el),
-    check(t('f.onlyOk'), state.onlyOk, (onlyOk) => go({ onlyOk })));
+    check(t('f.onlyFav'), state.onlyFav, (onlyFav) => { go({ onlyFav }); render(true); }),
+    !state.onlyFav && check(t('f.onlyOk'), state.onlyOk, (onlyOk) => go({ onlyOk })));
 }
 
 function passesView() {
@@ -150,7 +151,7 @@ function passesView() {
   out.push(h('h2', { class: up.length ? '' : 'first' }, t('list.title')), filters());
   if (!up.length) {
     const none = !tracked().length;
-    out.push(h('div', { class: 'empty' }, busy || !result.at ? t('list.working') : [h('p', {}, t(none ? (state.onlyOk && state.presets.length ? 'list.noneOk' : 'list.noSats') : 'list.none')), h('a', { class: 'btn', href: '#/sats' }, t('list.pick'))]));
+    out.push(h('div', { class: 'empty' }, busy || !result.at ? t('list.working') : [h('p', {}, t(none ? (state.onlyFav ? 'list.noFavs' : state.onlyOk && state.presets.length ? 'list.noneOk' : 'list.noSats') : 'list.none')), h('a', { class: 'btn', href: '#/sats' }, t('list.pick'))]));
   }
   let last = ''; let ul = null;
   for (const p of up.slice(0, shown)) {

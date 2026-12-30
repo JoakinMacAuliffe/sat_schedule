@@ -4,7 +4,7 @@
 const API = 'https://api.github.com/gists';
 const FILE = 'sat-schedule-sync.json';
 const FORMAT = 1;
-const KEYS = ['rx', 'ant', 'sw', 'favs', 'presets', 'hours', 'minEl', 'onlyOk', 'txSel', 'ovr'];
+const KEYS = ['rx', 'ant', 'sw', 'favs', 'presets', 'hours', 'minEl', 'onlyOk', 'onlyFav', 'txSel', 'ovr'];
 const PLACE = ['loc', 'tz']; // only if the user agrees: a secret gist can be read by anyone with its link
 
 // ---------------------------------------------------------------- merging
@@ -57,7 +57,7 @@ const CHECK = {
   sw: (x) => isMap(x) && str(x.id) && str(x.kind) && str(x.name) && (x.modes === undefined || mapOf(x.modes, str)),
   favs: (x) => Array.isArray(x) && x.every((n) => Number.isInteger(n) && n > 0),
   presets: (x) => Array.isArray(x) && x.every(str),
-  hours: (x) => num(x, 1, 240), minEl: (x) => num(x, 0, 89), onlyOk: (x) => typeof x === 'boolean',
+  hours: (x) => num(x, 1, 240), minEl: (x) => num(x, 0, 89), onlyOk: (x) => typeof x === 'boolean', onlyFav: (x) => typeof x === 'boolean',
   txSel: (x) => mapOf(x, str), ovr: (x) => mapOf(x, (o) => mapOf(o, (v) => str(v) || num(v, 0, 1e12))),
 };
 /** Drops values that are damaged, so a hand-edited gist can't break the page. */

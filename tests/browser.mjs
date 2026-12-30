@@ -129,6 +129,16 @@ const flows = {
     lap.page.on('dialog', (d) => d.accept()); await lap.page.getByRole('button', { name: 'Disconnect this device' }).click(); await lap.page.getByLabel(/GitHub token/).waitFor(); assert.equal(await lap.page.evaluate(() => localStorage.getItem('sat-schedule.sync')), null);
     assert.deepEqual(lap.page.errors, [], 'laptop console'); await lap.ctx.close(); return ph;
   },
+  async 'only starred satellites'() {
+    const { ctx, page } = await open({ viewport: { width: 320, height: 640 } }, seeded({ favs: [25544], minEl: 0 }));
+    const names = () => page.locator('.pass strong').allInnerTexts(); const until = async (ok, what) => { for (let i = 0; !ok(new Set(await names())); i++) { assert.ok(i < 60, what); await page.waitForTimeout(100); } };
+    const box = page.getByLabel('Only starred satellites'); await page.locator('.hero').waitFor(); assert.ok(!(await box.isChecked())); await until((n) => n.size > 3, 'groups are shown at first');
+    await box.check(); await until((n) => n.size === 1 && n.has('ISS'), 'only the starred one is left'); assert.match(await page.locator('.hero h1').innerText(), /ISS/); assert.equal(await page.getByLabel(/^In groups/).count(), 0); await fits(page, 'starred only'); await box.scrollIntoViewIfNeeded(); await shot(page, '16-starred');
+    await page.reload(); await page.locator('.hero').waitFor(); assert.ok(await box.isChecked(), 'remembered'); await until((n) => n.size === 1, 'still filtered');
+    await page.goto(`${base}#/sats`); await page.getByRole('searchbox').fill('25544'); await page.getByRole('button', { name: /^Remove ISS/ }).click(); await page.goto(`${base}#/`); await page.getByText("You haven't starred any satellites", { exact: false }).waitFor();
+    await box.uncheck(); await until((n) => n.size > 3, 'groups are back'); await page.getByLabel(/^In groups/).waitFor();
+    return { ctx, page };
+  },
   async '320px, location denied, manual entry, always-visible satellites'() {
     const { ctx, page } = await open({ viewport: { width: 320, height: 568 }, permissions: [] });
     await page.getByRole('button', { name: 'Use my location' }).click(); await page.getByText(/denied|couldn't be found/).waitFor();

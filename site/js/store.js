@@ -3,7 +3,7 @@ const KEY = 'sat-schedule.v1';
 const SYNC = 'sat-schedule.sync'; // token and sync record: kept apart so they never leave this device
 const blank = () => ({
   setup: false, loc: null, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', rx: null, ant: null, sw: null,
-  favs: [], presets: [], hours: 72, minEl: 25, onlyOk: true, theme: 'dark', txSel: {}, ovr: {}, fresh: {},
+  favs: [], presets: [], hours: 72, minEl: 25, onlyOk: true, onlyFav: false, theme: 'dark', txSel: {}, ovr: {}, fresh: {},
 });
 function read() {
   try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return blank(); }
