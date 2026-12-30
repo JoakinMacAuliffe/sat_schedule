@@ -2,10 +2,11 @@
 
 A web page that shows upcoming satellite passes over your location and suggests how to set up your
 SDR and antenna for each one. It works on phones, can be installed, and keeps working offline.
-There is no backend, account, API key or tracking.
+There is no backend, account or tracking, and it needs no API key.
 
 On the first visit it asks for your location, receiver, antenna, software and satellites. You can
-change all of them later in Settings. They're stored only in your browser.
+change all of them later in Settings. They're stored in your browser, and in your own GitHub account if you
+turn on sync.
 
 ## What it shows
 
@@ -32,6 +33,23 @@ download each update only once, so its data goes in the same snapshot. The page 
 update up to 10 favourites directly from CelesTrak, at most once every 2 hours each.
 
 If a source fails, the previous copy is published again and the page shows its real age.
+
+## Sync between devices
+
+Sync is optional. In **Settings > Sync between devices**, create a GitHub token with the link there, paste
+it and connect. Do the same on each device; on a new one, use **Already set up on another device?** on the
+first setup screen. The page then talks directly to GitHub.
+
+- **What syncs:** equipment, software, favourites, groups, filters, chosen transmitters and edited values.
+  Location and time zone only if you turn that on. Red night mode and downloaded data never do.
+- **When:** when the page opens or comes back into view, a few seconds after a change, and every 5 minutes.
+- **Conflicts:** changes from both devices are merged. If both changed the same value, the device that
+  syncs last wins. The first time a device connects, the setup already in the gist wins.
+- **Privacy:** a secret gist is unlisted, not private: anyone with its link can read it. Its history keeps
+  old versions, so delete the gist to remove everything.
+- **The token** stays in the browser's local storage. A fine-grained token with only the Gists permission can
+  still read and change all your gists. Other GitHub Pages sites under the same `<user>.github.io` address
+  share that storage, so only publish pages there that you trust. Tokens expire; connect again with a new one.
 
 ## Run it locally
 

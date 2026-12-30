@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { serve } from '../tools/serve.mjs';
+import { fakeGitHub } from './fake-github.mjs';
 
 const out = new URL('./out/', import.meta.url).pathname; fs.mkdirSync(out, { recursive: true });
 const server = await serve(0, { prefix: '/sat_schedule/', version: 'test' }); const base = `http://localhost:${server.address().port}/sat_schedule/`;
@@ -24,6 +25,8 @@ async function open(opts, seed) {
 const fits = async (page, what) => { const [a, b] = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); assert.ok(a <= b, `${what}: page is ${a}px wide in a ${b}px window`); };
 const shot = (page, n, full = false) => page.screenshot({ path: `${out}${n}.png`, fullPage: full });
 const store = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('sat-schedule.v1')));
+// By name only: other rows can mention a satellite too ("Overlaps ...").
+const passOf = (page, name) => page.locator('.pass', { has: page.locator('strong', { hasText: name }) });
 const next = (page) => page.getByRole('button', { name: 'Next', exact: true });
 
 const flows = {
@@ -39,7 +42,7 @@ const flows = {
     await page.getByLabel(/^Weather/).check(); await page.getByRole('button', { name: 'Show my passes' }).click();
     await page.locator('.hero').waitFor(); await fits(page, 'passes'); await shot(page, '3-passes'); await shot(page, '3-passes-full', true);
     // A Meteor-M pass, its settings, an override and a reload.
-    await page.locator('.pass', { hasText: /METEOR.*[34]\b/i }).first().click(); await page.getByRole('heading', { name: 'Doppler shift' }).waitFor();
+    await passOf(page, /METEOR M2-[34]/).first().click(); await page.getByRole('heading', { name: 'Doppler shift' }).waitFor();
     const text = await page.locator('main').innerText();
     for (const x of ['MHz', 'meteor_m2-x_lrpt', '1.024 MS/s', 'cm', 'Horizontal, 120°', 'doesn’t guarantee'.replace('’', "'")]) assert.ok(text.includes(x), `pass page lacks ${x}`);
     await fits(page, 'pass'); await shot(page, '4-pass', true);
@@ -89,12 +92,13 @@ const flows = {
     // The shipped config may have no warning at all, so add one here.
     await page.route('**/config/satellites.json', async (r) => { const j = await (await r.fetch()).json(); j[57166].warning = { text: 'Test warning for this satellite.', date: '2026-12-30', source: 'https://example.org/report' }; await r.fulfill({ json: j }); });
     await page.reload(); await page.locator('.hero').waitFor();
-    const row = page.locator('.pass', { hasText: 'METEOR M2-3' }).first(); assert.match(await row.innerText(), /Caution: Test warning/); await fits(page, 'list with warning'); await row.scrollIntoViewIfNeeded(); await shot(page, '12-warning-list');
-    assert.ok(!(await page.locator('.pass', { hasText: 'AO-91' }).first().innerText()).includes('Test warning'));
-    assert.match(await page.locator('.pass', { hasText: 'AO-91' }).first().innerText(), /Caution: Not heard in recent AMSAT reports/);
+    await page.waitForTimeout(1200); // the list is redrawn once in its first second
+    const row = passOf(page, 'METEOR M2-3').first(); assert.match(await row.innerText(), /Caution: Test warning/); await fits(page, 'list with warning'); await row.scrollIntoViewIfNeeded(); await shot(page, '12-warning-list');
+    assert.ok(!(await passOf(page, 'AO-91').first().innerText()).includes('Test warning'));
+    assert.match(await passOf(page, 'AO-91').first().innerText(), /Caution: Not heard in recent AMSAT reports/);
     await row.click(); await page.getByRole('heading', { name: 'Settings for this pass' }).waitFor(); await page.getByText('Test warning', { exact: false }).waitFor(); assert.equal(await page.getByRole('link', { name: 'Source' }).first().getAttribute('href'), 'https://example.org/report');
     const text = await page.locator('main').innerText(); assert.ok(text.includes('Reported 2026-12-30') && text.includes('137.900 MHz')); await fits(page, 'pass with warning'); await shot(page, '13-warning-pass');
-    await page.goto(`${base}#/`); await page.locator('.pass', { hasText: 'AO-91' }).first().click();
+    await page.goto(`${base}#/`); await passOf(page, 'AO-91').first().click();
     await page.getByRole('heading', { name: 'Settings for this pass' }).waitFor(); await page.getByText('Its battery is failing', { exact: false }).waitFor(); assert.equal(await page.getByRole('link', { name: 'Source' }).first().getAttribute('href'), 'https://www.amsat.org/status/');
     const menu = page.getByLabel(/^Transmitter/); assert.match(await menu.locator('option:checked').innerText(), /FM: Mode U\/V FM Voice/);
     await menu.selectOption({ label: await menu.locator('option', { hasText: 'DUV' }).innerText() }); await page.reload(); await menu.waitFor(); assert.match(await menu.locator('option:checked').innerText(), /DUV/);
@@ -102,6 +106,28 @@ const flows = {
     for (const [q, name] of [['AO-91', 'AO-91'], ['fox-1b', 'AO-91'], ['DOSAAF', 'RS-44'], ['SO-50', 'SO-50']]) { await page.getByRole('searchbox').fill(q); await page.locator('.sat').first().locator('strong', { hasText: name }).waitFor(); }
     page.errors = page.errors.filter((e) => !/registration blocked by Playwright/.test(e));
     return { ctx, page };
+  },
+  async 'sync: laptop to a new phone and back'() {
+    const gh = fakeGitHub('test-token'); const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization,content-type,x-github-api-version', 'access-control-allow-methods': 'GET,POST,PATCH' };
+    const mock = (ctx) => ctx.route('https://api.github.com/**', (r) => { const q = r.request(); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors }); const x = gh.handle(q.method(), q.url(), q.headers().authorization, q.postDataJSON()); return r.fulfill({ status: x.status, json: x.body, headers: cors }); });
+    const lap = await open({ viewport: { width: 1280, height: 900 } }, seeded({ favs: [25544, 100057] })); await mock(lap.ctx);
+    await lap.page.locator('.hero').waitFor(); await lap.page.goto(`${base}#/settings`);
+    await lap.page.getByLabel(/GitHub token/).fill('wrong'); await lap.page.getByRole('button', { name: 'Connect' }).click(); await lap.page.getByText("GitHub didn't accept the token", { exact: false }).waitFor(); lap.page.errors.length = 0;
+    await lap.page.getByLabel(/GitHub token/).fill('test-token'); await lap.page.getByRole('button', { name: 'Connect' }).click(); await lap.page.getByText(/^Synced 0 min ago/).waitFor(); await fits(lap.page, 'sync settings');
+    // A new phone: connect on the first screen, choose a location, done.
+    const ph = await open({ viewport: { width: 320, height: 640 } }); await mock(ph.ctx); const { page } = ph;
+    await page.getByText('Already set up on another device?').click(); await fits(page, 'sync in setup'); await shot(page, '14-sync-setup', true);
+    await page.getByLabel(/GitHub token/).fill('test-token'); await page.getByRole('button', { name: 'Connect' }).click(); await page.getByText('Your setup has arrived', { exact: false }).waitFor();
+    await page.getByLabel('Latitude (°)').fill('40'); await page.getByLabel('Longitude (°)').fill('-3'); await page.getByLabel('Longitude (°)').blur(); await page.getByRole('button', { name: 'Show my passes' }).click(); await page.locator('.hero').waitFor();
+    let s = await store(page); assert.equal(s.rx.id, 'rtlsdr-blog'); assert.deepEqual(s.favs, [25544, 100057]); assert.equal(s.loc.lat, 40); assert.ok(!JSON.stringify(gh.data()).includes('Test place'));
+    // Star something on the phone; it reaches the laptop, whose location stays its own.
+    await page.goto(`${base}#/sats`); await page.getByRole('searchbox').fill('AO-91'); await page.getByRole('button', { name: 'Add AO-91 to favourites' }).click();
+    for (let i = 0; !gh.data().favs.includes(43017); i++) { assert.ok(i < 60, 'the phone never synced'); await page.waitForTimeout(100); }
+    await lap.page.getByRole('button', { name: 'Sync now' }).click();
+    for (let i = 0; !(s = await store(lap.page)).favs.includes(43017); i++) { assert.ok(i < 60, 'the laptop never synced'); await lap.page.waitForTimeout(100); }
+    assert.equal(s.loc.name, 'Test place'); assert.ok(!JSON.stringify(s).includes('test-token'), 'token is stored apart'); await shot(lap.page, '15-sync-settings', true);
+    lap.page.on('dialog', (d) => d.accept()); await lap.page.getByRole('button', { name: 'Disconnect this device' }).click(); await lap.page.getByLabel(/GitHub token/).waitFor(); assert.equal(await lap.page.evaluate(() => localStorage.getItem('sat-schedule.sync')), null);
+    assert.deepEqual(lap.page.errors, [], 'laptop console'); await lap.ctx.close(); return ph;
   },
   async '320px, location denied, manual entry, always-visible satellites'() {
     const { ctx, page } = await open({ viewport: { width: 320, height: 568 }, permissions: [] });

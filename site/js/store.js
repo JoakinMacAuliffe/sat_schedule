@@ -1,5 +1,6 @@
-// The user's choices, kept only in this browser.
+// The user's choices, kept in this browser (and in their own gist if they turn on sync).
 const KEY = 'sat-schedule.v1';
+const SYNC = 'sat-schedule.sync'; // token and sync record: kept apart so they never leave this device
 const blank = () => ({
   setup: false, loc: null, tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', rx: null, ant: null, sw: null,
   favs: [], presets: [], hours: 72, minEl: 25, onlyOk: true, theme: 'dark', txSel: {}, ovr: {}, fresh: {},
@@ -8,8 +9,18 @@ function read() {
   try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return blank(); }
 }
 export const state = read();
-export function save(patch) {
+const listeners = [];
+export const onSave = (fn) => listeners.push(fn);
+/** quiet: don't tell listeners, for values that arrived by sync. */
+export function save(patch, quiet) {
   Object.assign(state, patch);
+  if (!quiet) listeners.forEach((fn) => fn(Object.keys(patch)));
   try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch { return false; }
 }
-export function reset() { localStorage.removeItem(KEY); }
+/** Picks up what another tab of this browser has saved. */
+export const reread = () => { let stored = null; try { stored = localStorage.getItem(KEY); } catch { /* blocked */ } return stored ? Object.assign(state, read()) : state; };
+export function reset() { localStorage.removeItem(KEY); localStorage.removeItem(SYNC); }
+export const syncStore = {
+  get() { try { return JSON.parse(localStorage.getItem(SYNC)); } catch { return null; } },
+  set(x) { try { if (x) localStorage.setItem(SYNC, JSON.stringify(x)); else localStorage.removeItem(SYNC); } catch { /* storage blocked: sync ends with the page */ } },
+};

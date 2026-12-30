@@ -1,5 +1,7 @@
 import { loadText, t } from './i18n.js';
-import { state, save, reset } from './store.js';
+import { state, save, reset, reread, onSave, syncStore } from './store.js';
+import { createSync, SYNCED } from './sync.js';
+import { syncForm, syncText } from './sync-form.js';
 import { db, loadCore, loadRest, refreshFavourites, FRESH_MAX } from './data.js';
 import { cfg, loadConfig, editors, ready, PRESETS } from './setup.js';
 import { toSatrec, observer, look, track, epochMs, sunElevation, light, doppler } from './orbit.js';
@@ -95,6 +97,7 @@ function dataLine() {
   const old = now() - g > 4 * 86400e3;
   return h('footer', { class: `data${old ? ' old' : ''}` },
     h('p', {}, t('data.orbits'), ' ', h('a', { href: m.sources.gp.url }, 'CelesTrak'), `, ${ago(g)}. `, t('data.radio'), ' ', h('a', { href: m.sources.tx.url }, 'SatNOGS DB'), ` (CC BY-SA 4.0), ${ago(x)}.`),
+    ['auth', 'scope', 'gone', 'damaged', 'newer'].includes(sync.info().status) && h('p', { class: 'hint bad' }, syncText(sync.info()), ' ', h('a', { href: '#/settings' }, t('nav.settings'))),
     db.offline && h('p', {}, t('data.offline')), old && h('p', {}, t('data.old')));
 }
 
@@ -337,6 +340,27 @@ function satView([n]) {
     h('footer', { class: 'data' }, s.gp && h('p', {}, t('data.epoch', { age: ago(epochMs(s.gp)) })), s.sid && h('p', {}, h('a', { href: `https://db.satnogs.org/satellite/${encodeURIComponent(s.sid)}` }, t('sat.db'))))];
 }
 
+// ---------------------------------------------------------------- sync
+let stale = false; let form = null;
+const typing = () => !!document.activeElement?.closest('main input, main select, main form');
+const sync = createSync({
+  store: syncStore, read: () => reread(), isSetUp: () => state.setup,
+  apply: (patch) => { save(patch, true); stale = true; },
+  onStatus: () => { form?.refresh?.(); if (stale) refreshAfterSync(); },
+});
+onSave((keys) => { if (keys.some((k) => SYNCED.includes(k) || k === 'setup')) sync.later(); });
+/** Shows values that arrived by sync, but never while the user is filling something in. */
+function refreshAfterSync() {
+  if (!state.setup) { if (sync.info().status !== 'busy') { stale = false; if (allReady()) finishSetup(); else { step = 0; render(); } } return; }
+  if (typing()) return;
+  stale = false;
+  const go = () => { render(true); compute().catch(console.error); };
+  if (state.favs.some((n) => !db.byId.has(n))) loadRest().catch(console.error).then(go); else go();
+}
+addEventListener('storage', (e) => { if (e.key === 'sat-schedule.v1' && e.newValue) { reread(); stale = true; if (state.setup) refreshAfterSync(); } });
+addEventListener('online', () => sync.later());
+document.addEventListener('visibilitychange', () => { if (document.hidden) sync.flush(); else if (state.setup) sync.run(); });
+
 // ---------------------------------------------------------------- settings and setup
 const STEPS = ['loc', 'rx', 'ant', 'sw', 'sats'];
 function setTheme(theme) {
@@ -357,6 +381,7 @@ function settingsView() {
   const n = Object.values(state.ovr).filter((o) => Object.keys(o).length).length;
   return [h('h1', {}, t('settings.title')), h('p', { class: 'hint' }, t('settings.saved')),
     STEPS.slice(0, 4).map((k) => h('section', { class: 'panel' }, h('h2', {}, t(`step.${k}`)), editors[k](changed))),
+    h('section', { class: 'panel' }, h('h2', {}, t('sync.title')), form = syncForm(sync)),
     h('section', { class: 'panel' }, h('h2', {}, t('data.title')),
       h('table', { class: 'tab' }, h('tbody', {}, [['data.orbitsRow', 'gp'], ['data.radioRow', 'tx']].map(([k, id]) => h('tr', {}, h('th', { scope: 'row' }, t(k)), h('td', {}, h('a', { href: m.sources[id].url }, m.sources[id].name)), h('td', {}, `${stamp(Date.parse(m.sources[id].fetchedAt))}, ${ago(Date.parse(m.sources[id].fetchedAt))}`))))),
       h('p', { class: 'hint' }, t('data.refreshHint', { n: FRESH_MAX })), refresh, msg),
@@ -365,16 +390,23 @@ function settingsView() {
       h('button', { type: 'button', class: 'btn ghost', onclick: () => { if (confirm(t('settings.resetAsk'))) { reset(); location.hash = ''; location.reload(); } } }, t('settings.reset'))),
     h('section', { class: 'panel' }, h('h2', {}, t('privacy.title')), h('p', { class: 'hint' }, t('privacy.text')), h('p', { class: 'hint' }, t('credits')))];
 }
+const allReady = () => STEPS.every((k) => ready[k]());
+function finishSetup() {
+  save({ setup: true }); location.hash = state.presets.length || state.favs.length ? '#/' : '#/sats'; render(); compute().catch(console.error);
+}
 function setupView() {
+  const last = () => step === STEPS.length - 1 || (sync.info().on && allReady()); // the rest arrived by sync
   const k = STEPS[step];
   const next = h('button', { type: 'button', class: 'btn', onclick: () => {
-    if (step < STEPS.length - 1) { step++; render(); } else { save({ setup: true }); location.hash = state.presets.length || state.favs.length ? '#/' : '#/sats'; render(); compute().catch(console.error); }
-  } }, t(step < STEPS.length - 1 ? 'setup.next' : 'setup.done'));
+    if (last()) finishSetup(); else { step++; render(); }
+  } });
   const need = h('p', { class: 'hint' });
-  const upd = () => { next.disabled = !ready[k](); need.textContent = ready[k]() ? '' : t(`need.${k}`); head(); };
+  const upd = () => { next.textContent = t(last() ? 'setup.done' : 'setup.next'); next.disabled = !ready[k](); need.textContent = ready[k]() ? '' : t(`need.${k}`); head(); };
+  const synced = sync.info().on;
   const ed = editors[k](upd); upd();
   return [step === 0 && h('p', { class: 'intro' }, t('setup.intro')),
     h('p', { class: 'over' }, t('setup.step', { a: step + 1, b: STEPS.length })), h('h1', {}, t(`step.${k}`)), h('p', { class: 'hint' }, t(`step.${k}.about`)), ed, need,
+    step === 0 && (synced ? h('p', { class: 'hint' }, t(state.rx ? 'sync.arrived' : 'sync.empty')) : h('details', {}, h('summary', {}, t('sync.already')), form = syncForm(sync))),
     h('div', { class: 'row end' }, step > 0 && h('button', { type: 'button', class: 'btn ghost', onclick: () => { step--; render(); } }, t('back')), next)];
 }
 
@@ -392,11 +424,13 @@ function render(keep) {
   scrollTo(0, keep === true ? y : 0);
   tick?.();
 }
-let current = '';
+let current = ''; let lastSync = 0;
 setInterval(() => {
   document.querySelectorAll('[data-until]').forEach((e) => { e.textContent = span(Number(e.dataset.until) - now()); });
   tick?.();
   if (!state.setup || busy) return;
+  if (stale) refreshAfterSync();
+  if (sync.info().on && !document.hidden && now() - lastSync > 5 * 60e3) { lastSync = now(); sync.run(); }
   // Redraw the home page when a pass starts or ends.
   const u = upcoming()[0]; const c = u ? `${u.n}${u.aos}${live(u)}` : '';
   if (c !== current) { current = c; if (route()[0] === 'home' && !main.contains(document.activeElement?.closest('input,select'))) render(true); }
