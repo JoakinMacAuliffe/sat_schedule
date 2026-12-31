@@ -154,6 +154,24 @@ const flows = {
     await box.fill(''); assert.ok(new Set(await names()).size >= before); await fits(page, 'search cleared');
     return { ctx, page };
   },
+  async 'local time and UTC'() {
+    // Kiritimati is 14 hours ahead, so its date usually differs from the UTC one.
+    const { ctx, page } = await open({ viewport: { width: 320, height: 640 } }, seeded({ presets: ['weather'], favs: [25544], minEl: 0, tz: 'Pacific/Kiritimati' }));
+    await page.locator('.hero').waitFor(); await page.waitForTimeout(1200); const hhmm = (ms, timeZone) => new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(ms);
+    const clock = page.locator('[data-clock=utc]'); const first = await clock.innerText(); assert.match(first, /\d\d:\d\d:\d\d$/);
+    await page.waitForFunction((x) => document.querySelector('[data-clock=utc]').textContent !== x, first); assert.ok([0, 60e3].some((d) => first.includes(hhmm(Date.now() - d, 'UTC'))));
+    const rows = await page.locator('.pass').evaluateAll((l) => l.map((e) => [Number(e.hash.split('/').pop()), e.querySelector('.p-time b').textContent, e.querySelector('.p-utc').textContent])); assert.ok(rows.length > 5);
+    for (const [ms, local, u] of rows) {
+      assert.equal(local, hhmm(ms, 'Pacific/Kiritimati')); const other = new Date(ms).getUTCHours() >= 10; // already tomorrow there
+      assert.equal(u.split('–')[0], `${other ? `${new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(ms)}, ` : ''}${hhmm(ms, 'UTC')}`); assert.ok(u.endsWith(' UTC'));
+    }
+    assert.ok(rows.some((x) => x[2].includes(','))); await fits(page, 'two times'); await shot(page, '23-utc-list', true);
+    await page.locator('.pass').nth(2).click(); await page.locator('.hero .tab-utc').first().waitFor(); assert.equal(await page.locator('.hero .tab-utc').count(), 3); assert.ok(await page.locator('.hero').evaluate((e) => [...e.querySelectorAll('.tab, .hint')].every((x) => x.getBoundingClientRect().right <= e.getBoundingClientRect().right - 10)), 'the table stays in its card'); assert.equal(await page.locator('.clocks b').count(), 2); await page.locator('summary').filter({ hasText: /tun/i }).first().click(); await page.getByRole('columnheader', { name: 'UTC' }).waitFor(); await fits(page, 'pass with two times'); await shot(page, '24-utc-pass', true);
+    // With UTC as the time zone, it is shown once.
+    await page.evaluate(() => { const k = 'sat-schedule.v1'; localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k)), tz: 'UTC' })); }); await page.goto(`${base}#/`); await page.reload(); await page.locator('.pass').first().waitFor();
+    assert.equal(await page.locator('.clocks b').count(), 1); assert.equal(await page.locator('.p-utc').count(), 0);
+    return { ctx, page };
+  },
   async 'only starred satellites'() {
     const { ctx, page } = await open({ viewport: { width: 320, height: 640 } }, seeded({ favs: [25544], minEl: 0 }));
     const names = () => page.locator('.pass strong').allInnerTexts(); const until = async (ok, what) => { for (let i = 0; !ok(new Set(await names())); i++) { assert.ok(i < 60, what); await page.waitForTimeout(100); } };

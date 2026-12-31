@@ -12,7 +12,7 @@ import { kindName, lastHeard, expectBox } from './info.js';
 import { storyBox, summary, useOf } from './story.js';
 import { entryOf } from './facts.js';
 import { skyPlot, dopplerPlot } from './plots.js';
-import { licence, GCAT, h, fill, time, day, stamp, span, ago, num, mhz, width, rateText, deg, compass, field, select, check } from './ui.js';
+import { licence, GCAT, h, fill, time, inUtc, utcTime, utcDate, utcRange, day, stamp, span, ago, num, mhz, width, rateText, deg, compass, field, select, check } from './ui.js';
 
 const main = document.getElementById('main'); const nav = document.getElementById('nav');
 let result = { passes: [], always: [], failed: [], at: 0, key: '' };
@@ -64,6 +64,11 @@ const upcoming = () => result.passes.filter((p) => p.los > now());
 const overlaps = (p) => result.passes.filter((q) => q !== p && !(q.n === p.n && q.aos === p.aos) && q.aos < p.los && q.los > p.aos);
 const lightOf = (p) => light(sunElevation(state.loc, p.tca));
 const until = (ms) => h('span', { 'data-until': ms }, span(ms - now()));
+const clockText = { local: () => time(now(), true), utc: () => `${inUtc() ? '' : utcDate(now())}${utcTime(now(), true)}` };
+const clocks = () => h('p', { class: 'clocks' }, (inUtc() ? ['utc'] : ['local', 'utc']).map((k) => h('span', {}, t(`p.${k}`), ' ', h('b', { 'data-clock': k }, clockText[k]()))));
+const timeHeads = () => (inUtc() ? [t('p.utc')] : [t('p.local'), t('p.utc')]);
+const timeCells = (ms) => [h('td', {}, time(ms, true)), !inUtc() && h('td', {}, utcTime(ms, true))];
+const utcLine = (p) => { const x = utcRange(p.aos, p.los); return x && h('span', { class: 'p-utc' }, x); };
 const href = (p) => `#/pass/${p.n}/${p.always ? 'now' : p.aos}`;
 const dirs = (p) => `${compass(p.azAos)} → ${compass(p.azTca)} → ${compass(p.azLos)}`;
 const recOf = (s) => toSatrec(s.n, s.gp);
@@ -124,6 +129,7 @@ function hero(p) {
       h('h1', { id: 'next' }, h('a', { href: href(p) }, nameOf(s))),
       h('p', { class: 'count' }, h('span', { class: 'count-l' }, t(on ? 'next.ends' : 'next.starts')), ' ', until(on ? p.los : p.aos)),
       h('dl', { class: 'three' }, [['start', p.aos, 0, p.azAos], ['peak', p.tca, p.maxEl, p.azTca], ['end', p.los, 0, p.azLos]].map(([k, ms, el, az]) => h('div', {}, h('dt', {}, t(`p.${k}`)), h('dd', {}, h('b', {}, time(ms)), h('span', {}, k === 'peak' ? `${deg(el)} ${compass(az)}` : compass(az)))))),
+      !inUtc() && h('p', { class: 'sub' }, utcRange(p.aos, p.los)),
       h('p', { class: 'sub' }, `${day(p.aos)}, ${t(`light.${lightOf(p)}`)}`),
       pl ? h('p', { class: 'sub strong' }, `${mhz(pl.freq.v)}, ${pl.mode.v || t('unknown')}`, h('br'), kindName(pl.tx)) : h('p', { class: 'sub' }, t('tx.none')),
       known(s),
@@ -137,7 +143,7 @@ function passRow(p) {
   const ok = tx && canReceive(tx, state.rx, state.ant) && tx.on;
   return h('li', {}, h('a', { class: `pass${live(p) ? ' live' : ''}`, href: href(p) },
     h('span', { class: 'p-time' }, h('b', {}, time(p.aos)), h('span', {}, time(p.los))),
-    h('span', { class: 'p-main' }, h('strong', {}, nameOf(s)),
+    h('span', { class: 'p-main' }, h('strong', {}, nameOf(s)), utcLine(p),
       tx && h('span', { class: 'p-kind' }, kindName(tx)),
       h('span', {}, `${dirs(p)}, ${t(`light.${l}`).toLowerCase()}`),
       h('span', {}, live(p) ? [t('next.ends'), ' ', until(p.los)] : [t('next.starts'), ' ', until(p.aos)]),
@@ -195,7 +201,7 @@ function passesView() {
     pq.text = inp.value.trim(); shown = 60; redrawList();
     if (pq.text && !db.restLoaded) loadRest().then(() => redrawList()).catch(() => {});
   } });
-  return [up.length > 0 && hero(up[0]),
+  return [clocks(), up.length > 0 && hero(up[0]),
     h('h2', { class: up.length ? '' : 'first' }, t('list.title')), filters(), field(t('find.label'), inp), list,
     result.failed.length > 0 && h('p', { class: 'hint' }, t('list.failed', { names: result.failed.map((n) => nameOf(db.byId.get(n))).join(', ') })), dataLine()];
 }
@@ -246,7 +252,7 @@ function passView([n, at]) {
   const sky = p.always ? null : skyPlot(pts, p, { live: true, arms: pl && adv.arms });
   const age = (now() - epochMs(s.gp)) / 86400e3;
   tick = () => sky?.setNow(live(p) ? look(rec, obs, now()) : null);
-  const out = [back, h('header', { class: 'title' }, h('h1', {}, nameOf(s)), star(s)),
+  const out = [back, clocks(), h('header', { class: 'title' }, h('h1', {}, nameOf(s)), star(s)),
     h('p', { class: 'sub' }, h('a', { href: `#/sat/${s.n}` }, t('sat.number', { n: s.n })), otherNames(s).map((x) => `, ${x}`)), withHistory(s, 'p', (x, at) => summary(s, x, at)), known(s)];
   if (p.always) out.push(h('p', {}, t('always.at', { az: bearing(p.azAos) }), `, ${t('p.elevation')} ${deg(p.maxEl)}`));
   else {
@@ -255,8 +261,8 @@ function passView([n, at]) {
       h('div', { class: 'hero-text' },
         h('p', { class: 'count' }, h('span', { class: 'count-l' }, t(p.los < now() ? 'next.over' : live(p) ? 'next.ends' : 'next.starts')), ' ', p.los > now() ? until(live(p) ? p.los : p.aos) : ''),
         h('p', { class: 'sub' }, `${day(p.aos)}, ${t(`light.${lightOf(p)}`)}`),
-        h('table', { class: 'tab' }, h('thead', {}, h('tr', {}, ['', t('p.time'), t('p.azimuth'), t('p.elevation')].map((x) => h('th', { scope: 'col' }, x)))),
-          h('tbody', {}, [['start', p.aos, p.azAos, p.openStart ? null : 0], ['peak', p.tca, p.azTca, p.maxEl], ['end', p.los, p.azLos, 0]].map(([k, ms, az, el]) => h('tr', {}, h('th', { scope: 'row' }, t(`p.${k}`)), h('td', {}, time(ms, true)), h('td', {}, `${deg(az)} ${compass(az)}`), h('td', {}, el === null ? '' : deg(el)))))),
+        h('table', { class: 'tab' }, h('thead', {}, h('tr', {}, ['', t(inUtc() ? 'p.utc' : 'p.local'), t('p.azimuth'), t('p.elevation')].map((x) => h('th', { scope: 'col' }, x)))),
+          h('tbody', {}, [['start', p.aos, p.azAos, p.openStart ? null : 0], ['peak', p.tca, p.azTca, p.maxEl], ['end', p.los, p.azLos, 0]].map(([k, ms, az, el]) => h('tr', {}, h('th', { scope: 'row' }, t(`p.${k}`)), h('td', {}, time(ms, true), !inUtc() && h('span', { class: 'tab-utc' }, `${utcTime(ms, true)} ${t('p.utc')}`)), h('td', {}, `${deg(az)} ${compass(az)}`), h('td', {}, el === null ? '' : deg(el)))))),
         h('p', { class: 'sub' }, t('p.lasts', { d: span(p.los - p.aos) }), ', ', state.tz.replaceAll('_', ' '))),
       h('div', { class: 'hero-sky' }, sky, h('p', { class: 'hint' }, t(adv.arms && pl ? 'sky.noteArms' : 'sky.note')))));
     if (o.length) out.push(h('h2', {}, t('p.overlapTitle')), h('ul', { class: 'plain' }, o.map((q) => h('li', {}, h('a', { href: href(q) }, nameOf(db.byId.get(q.n))), `, ${time(q.aos)}–${time(q.los)}, ${deg(q.maxEl)}`))));
@@ -288,8 +294,8 @@ function passView([n, at]) {
       out.push(h('h2', {}, t('dop.title')), h('p', { class: 'hint' }, t('dop.about', { max: width(pl.maxDop) })),
         h('dl', { class: 'three' }, cols.map((x, i) => h('div', {}, h('dt', {}, t(`p.${['start', 'peak', 'end'][i]}`)), h('dd', {}, h('b', {}, `${sh(x) > 0 ? '+' : ''}${num(sh(x) / 1000, 2)} kHz`), h('span', {}, mhz(Math.round((pl.freq.v + sh(x)) / 10) * 10)))))),
         dopplerPlot(pts, pl.freq.v),
-        h('details', {}, h('summary', {}, t('dop.table')), h('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': t('dop.table') }, h('table', { class: 'tab tune' }, h('thead', {}, h('tr', {}, [t('p.time'), t('dop.tune'), t('dop.shift'), t('p.azimuth'), t('p.elevation')].map((x) => h('th', { scope: 'col' }, x)))),
-          h('tbody', {}, rows.map((x) => h('tr', {}, h('td', {}, time(x.t, true)), h('td', {}, mhz(Math.round((pl.freq.v + sh(x)) / 10) * 10).replace(' MHz', '')), h('td', {}, num(sh(x) / 1000, 2)), h('td', {}, deg(x.az)), h('td', {}, deg(Math.max(0, x.el))))))))));
+        h('details', {}, h('summary', {}, t('dop.table')), h('div', { class: 'scroll', tabindex: 0, role: 'region', 'aria-label': t('dop.table') }, h('table', { class: 'tab tune' }, h('thead', {}, h('tr', {}, [...timeHeads(), t('dop.tune'), t('dop.shift'), t('p.azimuth'), t('p.elevation')].map((x) => h('th', { scope: 'col' }, x)))),
+          h('tbody', {}, rows.map((x) => h('tr', {}, timeCells(x.t), h('td', {}, mhz(Math.round((pl.freq.v + sh(x)) / 10) * 10).replace(' MHz', '')), h('td', {}, num(sh(x) / 1000, 2)), h('td', {}, deg(x.az)), h('td', {}, deg(Math.max(0, x.el))))))))));
     }
     out.push(h('h2', {}, t('adv.title', { type: t(`ant.${type}`) })));
     const rows = [];
@@ -361,7 +367,7 @@ function satView([n]) {
   const box = h('div', {}, h('p', { class: 'hint' }, t('list.working')));
   const show = () => {
     const l = satPasses.list.filter((p) => p.los > now());
-    box.replaceChildren(satPasses.always ? h('p', {}, h('a', { href: `#/pass/${s.n}/now` }, t('always.at', { az: bearing(satPasses.always.az) }))) : l.length ? h('ul', { class: 'passes' }, l.map((p) => h('li', {}, h('a', { class: 'pass', href: href(p) }, h('span', { class: 'p-time' }, h('b', {}, time(p.aos)), h('span', {}, time(p.los))), h('span', { class: 'p-main' }, h('strong', {}, day(p.aos)), h('span', {}, `${dirs(p)}, ${t(`light.${lightOf(p)}`).toLowerCase()}`)), h('span', { class: 'p-el' }, h('b', {}, deg(p.maxEl))))))) : h('p', { class: 'hint' }, t('list.none')));
+    box.replaceChildren(satPasses.always ? h('p', {}, h('a', { href: `#/pass/${s.n}/now` }, t('always.at', { az: bearing(satPasses.always.az) }))) : l.length ? h('ul', { class: 'passes' }, l.map((p) => h('li', {}, h('a', { class: 'pass', href: href(p) }, h('span', { class: 'p-time' }, h('b', {}, time(p.aos)), h('span', {}, time(p.los))), h('span', { class: 'p-main' }, h('strong', {}, day(p.aos)), utcLine(p), h('span', {}, `${dirs(p)}, ${t(`light.${lightOf(p)}`).toLowerCase()}`)), h('span', { class: 'p-el' }, h('b', {}, deg(p.maxEl))))))) : h('p', { class: 'hint' }, t('list.none')));
   };
   if (s.gp) search([s], state.hours, state.minEl).then((r) => { Object.assign(satPasses, { n: s.n, list: r.passes, always: r.always[0] || null }); show(); }).catch(() => box.replaceChildren(h('p', {}, t('err.calc'))));
   else box.replaceChildren(h('p', { class: 'hint' }, t('sat.noOrbit')));
@@ -461,6 +467,7 @@ function render(keep) {
 }
 let current = ''; let lastSync = 0;
 setInterval(() => {
+  document.querySelectorAll('[data-clock]').forEach((e) => { e.textContent = clockText[e.dataset.clock](); });
   document.querySelectorAll('[data-until]').forEach((e) => { e.textContent = span(Number(e.dataset.until) - now()); });
   tick?.();
   if (!state.setup || busy) return;

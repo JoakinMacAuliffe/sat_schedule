@@ -26,6 +26,14 @@ export const time = (ms, sec) => fmt({ hour: '2-digit', minute: '2-digit', secon
 export const day = (ms) => fmt({ weekday: 'long', day: 'numeric', month: 'long' }).format(ms);
 export const stamp = (ms) => fmt({ day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
 
+// UTC next to the chosen time zone, with its date when that is a different day there.
+const utc = (o) => new Intl.DateTimeFormat(lang, { ...o, timeZone: 'UTC' });
+const YMD = { year: 'numeric', month: 'numeric', day: 'numeric' };
+export const inUtc = () => ['UTC', 'Etc/UTC'].includes(state.tz);
+export const utcTime = (ms, sec) => utc({ hour: '2-digit', minute: '2-digit', second: sec ? '2-digit' : undefined, hourCycle: 'h23' }).format(ms);
+export const utcDate = (ms) => (fmt(YMD).format(ms) === utc(YMD).format(ms) ? '' : `${utc({ day: 'numeric', month: 'short' }).format(ms)}, `);
+export const utcRange = (a, b) => (inUtc() ? null : `${utcDate(a)}${utcTime(a)}–${utcTime(b)} ${t('p.utc')}`);
+
 const two = (x) => String(x).padStart(2, '0');
 export function span(ms) {
   const x = Math.max(0, Math.round(ms / 1000)); const d = Math.floor(x / 86400); const hh = Math.floor(x / 3600) % 24;
