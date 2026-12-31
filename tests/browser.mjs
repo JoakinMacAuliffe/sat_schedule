@@ -141,6 +141,19 @@ const flows = {
     await page.locator('#where', { hasText: 'Valparaíso' }).waitFor(); const { loc } = await store(page); assert.deepEqual(loc, { name: 'Valparaíso', lat: -33.036, lon: -71.62963, alt: 15 }); await fits(page, 'place name'); await shot(page, '21-place');
     return { ctx, page };
   },
+  async 'search on the passes tab'() {
+    const { ctx, page } = await open({ viewport: { width: 320, height: 640 } }, seeded({ presets: ['weather'], favs: [25544], minEl: 0 }));
+    await page.locator('.hero').waitFor(); await page.waitForTimeout(1200); const box = page.getByRole('searchbox', { name: 'Search passes' }); const names = () => page.locator('.pass strong').allInnerTexts();
+    const before = new Set(await names()).size; assert.ok(before > 2);
+    await box.fill('zarya'); assert.deepEqual([...new Set(await names())], ['ISS']); await page.getByText(/^\d+ passes found\.$/).waitFor(); await fits(page, 'search'); await box.evaluate((e) => e.scrollIntoView({ block: 'center' })); await shot(page, '22-search');
+    // Not followed: offered below, and starring it adds its passes without losing the search.
+    await box.fill('SO-50'); await page.getByText('No listed pass matches “SO-50”.').waitFor(); await page.getByRole('button', { name: 'Add SO-50 to favourites' }).click(); await passOf(page, 'SO-50').first().waitFor(); assert.equal(await box.inputValue(), 'SO-50'); assert.deepEqual([...new Set(await names())], ['SO-50']);
+    // Typing keeps the cursor in the box, and a pass opens and comes back to the same search.
+    await box.click(); await box.press('End'); await box.pressSequentially('x'); assert.equal(await box.inputValue(), 'SO-50x'); assert.ok(await box.evaluate((e) => e === document.activeElement)); await box.press('Backspace');
+    await passOf(page, 'SO-50').first().click(); await page.getByRole('heading', { name: 'Settings for this pass' }).waitFor(); await page.goBack(); await box.waitFor(); assert.equal(await box.inputValue(), 'SO-50');
+    await box.fill(''); assert.ok(new Set(await names()).size >= before); await fits(page, 'search cleared');
+    return { ctx, page };
+  },
   async 'only starred satellites'() {
     const { ctx, page } = await open({ viewport: { width: 320, height: 640 } }, seeded({ favs: [25544], minEl: 0 }));
     const names = () => page.locator('.pass strong').allInnerTexts(); const until = async (ok, what) => { for (let i = 0; !ok(new Set(await names())); i++) { assert.ok(i < 60, what); await page.waitForTimeout(100); } };

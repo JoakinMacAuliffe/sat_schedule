@@ -53,7 +53,8 @@ async function compute(force) {
     if (mine !== generation) return; // a newer search has replaced this one
     result = { ...r, at: Date.now(), key };
   } finally { if (mine === generation) { busy = false; bar.hidden = true; } }
-  if (route()[0] !== 'settings' && route()[0] !== 'sats') render();
+  if (document.activeElement?.id === 'find') redrawList(); // don't take the search box away while typing
+  else if (route()[0] !== 'settings' && route()[0] !== 'sats') render(true);
 }
 
 // ---------------------------------------------------------------- shared pieces
@@ -156,11 +157,13 @@ function filters() {
     !state.onlyFav && check(t('f.onlyOk'), state.onlyOk, (onlyOk) => go({ onlyOk })));
 }
 
-function passesView() {
-  const up = upcoming(); const out = [];
-  if (up.length) out.push(hero(up[0]));
-  out.push(h('h2', { class: up.length ? '' : 'first' }, t('list.title')), filters());
-  if (!up.length) {
+const pq = { text: '' }; let redrawList = null;
+const wanted = (n) => { const s = db.byId.get(n); return !pq.text || (s && matchText(s, pq.text) > 0); };
+
+/** The passes under the search box: all of them, or those of the satellites that match. */
+function passList() {
+  const text = pq.text; const all = upcoming(); const up = all.filter((p) => wanted(p.n)); const out = [];
+  if (!all.length && !text) {
     const none = !tracked().length;
     out.push(h('div', { class: 'empty' }, busy || !result.at ? t('list.working') : [h('p', {}, t(none ? (state.onlyFav ? 'list.noFavs' : state.onlyOk && state.presets.length ? 'list.noneOk' : 'list.noSats') : 'list.none')), h('a', { class: 'btn', href: '#/sats' }, t('list.pick'))]));
   }
@@ -170,15 +173,31 @@ function passesView() {
     if (d !== last) { last = d; ul = h('ul', { class: 'passes' }); out.push(h('h3', { class: 'day' }, d), ul); }
     ul.append(passRow(p));
   }
-  if (up.length > shown) out.push(h('button', { class: 'btn ghost wide', type: 'button', onclick: () => { shown += 100; render(true); } }, t('list.more', { n: up.length - shown })));
-  const al = result.always.filter((a) => a.el >= state.minEl);
+  if (up.length > shown) out.push(h('button', { class: 'btn ghost wide', type: 'button', onclick: () => { shown += 100; redrawList(); } }, t('list.more', { n: up.length - shown })));
+  const al = result.always.filter((a) => a.el >= state.minEl && wanted(a.n));
   if (al.length) {
     out.push(h('h2', {}, t('always.title')), h('p', { class: 'hint' }, t('always.hint')), h('ul', { class: 'passes' }, al.map((a) => h('li', {}, h('a', { class: 'pass', href: `#/pass/${a.n}/now` },
       h('span', { class: 'p-main' }, h('strong', {}, nameOf(db.byId.get(a.n))), h('span', {}, t('always.at', { az: bearing(a.az) })), knownShort(db.byId.get(a.n))), h('span', { class: 'p-el' }, h('b', {}, deg(a.el))))))));
   }
-  if (result.failed.length) out.push(h('p', { class: 'hint' }, t('list.failed', { names: result.failed.map((n) => nameOf(db.byId.get(n))).join(', ') })));
-  out.push(dataLine());
-  return out;
+  if (!text) return out;
+  // Satellites that match but have no pass listed: not followed, or hidden by the filters above.
+  const here = new Set([...up, ...al].map((x) => x.n));
+  const others = db.sats.map((s) => [matchText(s, text), s]).filter(([m, s]) => m && !here.has(s.n)).sort((a, b) => b[0] - a[0] || (b[1].tx?.length || 0) - (a[1].tx?.length || 0)).map((x) => x[1]);
+  const status = busy || !result.at ? t('list.working') : up.length || al.length ? t(up.length === 1 ? 'find.one' : 'find.count', { n: num(up.length) }) : t('find.none', { q: text });
+  return [h('p', { class: 'hint', role: 'status' }, status), out,
+    others.length > 0 && [h('h3', { class: 'day' }, t('find.others')), h('p', { class: 'hint' }, t('find.othersHint')), h('ul', { class: 'sats' }, others.slice(0, 5).map(satRow)), others.length > 5 && h('p', { class: 'hint' }, t('sats.more', { n: num(others.length - 5) }))]];
+}
+
+function passesView() {
+  const up = upcoming(); const list = h('div', {});
+  redrawList = () => fill(list, passList()); redrawList();
+  const inp = h('input', { type: 'search', id: 'find', value: pq.text, placeholder: t('sats.placeholder'), oninput: () => {
+    pq.text = inp.value.trim(); shown = 60; redrawList();
+    if (pq.text && !db.restLoaded) loadRest().then(() => redrawList()).catch(() => {});
+  } });
+  return [up.length > 0 && hero(up[0]),
+    h('h2', { class: up.length ? '' : 'first' }, t('list.title')), filters(), field(t('find.label'), inp), list,
+    result.failed.length > 0 && h('p', { class: 'hint' }, t('list.failed', { names: result.failed.map((n) => nameOf(db.byId.get(n))).join(', ') })), dataLine()];
 }
 
 // ---------------------------------------------------------------- one pass

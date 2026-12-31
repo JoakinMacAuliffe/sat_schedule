@@ -12,6 +12,7 @@ turn on sync.
 
 - **Passes:** start, peak and end, direction, countdown, sky plot, daylight or night, and overlaps.
   By default it looks 72 hours ahead for passes that peak at 25° or higher.
+- **Search:** find passes by satellite name or number, and matching satellites you don't follow yet.
 - **Settings for each pass:** frequency, mode, bandwidth, sample rate, decoder, starting gain, Doppler
   shift and antenna advice. Each value says where it came from, and you can replace any of them.
 - **What to expect:** what kind of signal it is, how it sounds, what you get from it, and when SatNOGS
