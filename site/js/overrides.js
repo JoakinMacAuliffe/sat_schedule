@@ -4,24 +4,37 @@
 import { rankTx, canReceive } from './radio.js';
 
 let all = {};
-export const setOverrides = (o) => { all = o || {}; };
+export const setOverrides = (o) => { all = o || {}; cache = new WeakMap(); };
 const of = (s) => all[s.n] || {};
 
 export const nameOf = (s) => of(s).name || s.s || s.c || `#${s.n}`;
 /** The database names that differ from the one shown. */
 export const otherNames = (s) => [...new Set([s.s, s.c])].filter((x) => x && x !== nameOf(s));
 
+// "METEOR-M2 4", "Meteor M2-4" and "meteor m 2 4" all become meteor, m, 2, 4.
+const parts = (x) => String(x).toLowerCase().match(/\p{L}+|\p{N}+/gu) || [];
+let cache = new WeakMap();
+const partsOf = (s) => {
+  if (!cache.has(s)) cache.set(s, [of(s).name, s.s, s.c, ...(s.alt || '').split(',')].filter(Boolean).map(parts));
+  return cache.get(s);
+};
+/** Whether a name has these parts in a row. The last may be unfinished if `open`; 4 letters or more may start inside a word. */
+const has = (name, want, open) => name.some((_, i) => want.every((w, k) => {
+  const x = name[i + k]; if (x === undefined) return false;
+  const tail = k === 0 && w.length > 3 && /\p{L}/u.test(w) ? x.slice(Math.max(0, x.indexOf(w))) : x;
+  return tail === w || (k === want.length - 1 && (open || /\p{L}/u.test(w)) && tail.startsWith(w));
+}));
+
 /**
  * How well a satellite matches a search, by number, common name and database names:
  * 0 no, 1 has all the words somewhere, 2 has the whole phrase, 3 is exactly one of its names.
  */
 export function matchText(s, query) {
-  const plain = (x) => String(x).toLowerCase().replaceAll('-', ' ').trim();
-  const q = plain(query); const names = [s.n, of(s).name, s.s, s.c, ...(s.alt || '').split(',')].filter(Boolean).map(plain);
-  if (names.includes(q)) return 3;
-  if (names.some((x) => x.includes(q))) return 2;
-  const hay = names.join(' ');
-  return q.split(/\s+/).every((w) => hay.includes(w)) ? 1 : 0;
+  const text = query.trim(); const want = parts(text); const names = partsOf(s); const id = String(s.n);
+  if (!want.length) return text ? 0 : 2;
+  if (id === text || names.some((x) => x.join(' ') === want.join(' '))) return 3;
+  if ((/^\d+$/.test(text) && id.startsWith(text)) || names.some((x) => has(x, want, true))) return 2;
+  return text.split(/\s+/).map((w) => [w, parts(w)]).every(([w, p]) => !p.length || w === id || names.some((x) => has(x, p, false))) ? 1 : 0;
 }
 
 /** {text, date, source}, or null. */

@@ -48,6 +48,12 @@ test('search finds a satellite by common name, database name and number', () => 
   for (const [q, n] of [['AO-91', 43017], ['ao 91', 43017], ['FOX-1B', 43017], ['radfxsat', 43017], ['RS-44', 44909], ['dosaaf-85', 44909], ['so-50', 27607], ['Saudisat 1C', 27607], ['43017', 43017], [' zarya ', 25544]]) assert.equal(find(q)[0], n, q);
   assert.equal(find('').length, sats.length); assert.deepEqual(find('nothing'), []);
   // The common name must work even if the database has no such alias.
+  // A digit in the catalogue number or in another part of the name is not a match.
+  const m22 = { n: 44387, c: 'METEOR-M2 2', s: 'METEOR M-2-2' }; const m24 = { n: 59051, c: 'METEOR-M2 4', s: 'METEOR M2-4', alt: 'METEOR-M N2-4' };
+  for (const x of ['meteor m2-4', 'Meteor M2 4', 'm2-4', 'meteor 4', 'METEOR-M 2-4', 'n2-4']) { assert.ok(matchText(m24, x), x); assert.equal(matchText(m22, x), 0, x); }
+  assert.ok(matchText(m22, 'meteor m2') && matchText(m24, 'meteor m2') && matchText(m22, 'meteor m2-2') === 3 && matchText(m22, '443') && !matchText(m22, '387'));
+  const noaa = { n: 33591, s: 'NOAA 19' }; assert.ok(matchText(noaa, 'noaa 1') && matchText(noaa, 'noaa19') && matchText(noaa, 'noaa 33591') && !matchText(noaa, 'noaa 9'));
+  assert.ok(matchText({ n: 8, s: 'STARLINK-1008' }, 'link') && !matchText({ n: 9, s: 'SWISSCUBE' }, 'iss') && !matchText(noaa, '(') && matchText(noaa, ''));
   setOverrides({ 7: { name: 'Bluebird' } }); assert.ok(matchText({ n: 7, s: 'OBJECT A' }, 'bluebird') && matchText({ n: 7, s: 'OBJECT A' }, 'object a'));
 });
 test('warnings come from the config; METEOR-M2 3 has none since it recovered on 2026-12-28', () => {

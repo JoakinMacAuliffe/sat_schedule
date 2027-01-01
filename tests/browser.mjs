@@ -151,6 +151,7 @@ const flows = {
     // Typing keeps the cursor in the box, and a pass opens and comes back to the same search.
     await box.click(); await box.press('End'); await box.pressSequentially('x'); assert.equal(await box.inputValue(), 'SO-50x'); assert.ok(await box.evaluate((e) => e === document.activeElement)); await box.press('Backspace');
     await passOf(page, 'SO-50').first().click(); await page.getByRole('heading', { name: 'Settings for this pass' }).waitFor(); await page.goBack(); await box.waitFor(); assert.equal(await box.inputValue(), 'SO-50');
+    await box.fill('meteor m2-4'); assert.deepEqual([...new Set(await names())], ['METEOR M2-4']);
     await box.fill(''); assert.ok(new Set(await names()).size >= before); await fits(page, 'search cleared');
     return { ctx, page };
   },
