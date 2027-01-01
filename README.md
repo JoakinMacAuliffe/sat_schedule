@@ -56,6 +56,21 @@ don't have to wait for it: they start an extra run, at most once a day.
 
 If a source fails, the previous copy is published again and the page shows its real age.
 
+## Phone notifications
+
+Optional, and only for satellites you switch on with **Notify me before passes**. Set it up once in
+**Settings > Phone notifications**; it needs sync, the [ntfy](https://ntfy.sh/) app and your own copy of this repository.
+
+`.github/workflows/alerts.yml` runs about every hour, though GitHub often starts it late or skips a run. It reads your choices from
+your sync gist, works out the passes and queues alerts with ntfy for the next 70 hours. New orbits move queued
+alerts, and switching a satellite off cancels its alerts at the next run.
+
+- **Secrets:** `PASS_ALERTS` is the text from Settings. `NTFY_TOKEN` is optional: an access token of an ntfy account,
+  if ntfy's limits for GitHub's shared addresses get in the way.
+- **Privacy:** ntfy.sh sees satellite names and pass times, not your location. The run's public log shows only counts.
+- GitHub turns scheduled runs off after 60 days without activity in a public repository. It emails you first;
+  turn them on again in the **Actions** tab.
+
 ## Sync between devices
 
 Sync is optional. In **Settings > Sync between devices**, create a GitHub token with the link there, paste
@@ -63,7 +78,7 @@ it and connect. Do the same on each device; on a new one, use **Already set up o
 first setup screen. The page then talks directly to GitHub.
 
 - **What syncs:** equipment, software, favourites, groups, filters, chosen transmitters and edited values.
-  Location and time zone only if you turn that on. Red night mode and downloaded data never do.
+  Satellites with notifications too. Location and time zone only if you turn that on. Red night mode and downloaded data never do.
 - **When:** when the page opens or comes back into view, a few seconds after a change, and every 5 minutes.
 - **Conflicts:** changes from both devices are merged. If both changed the same value, the device that
   syncs last wins. The first time a device connects, the setup already in the gist wins.

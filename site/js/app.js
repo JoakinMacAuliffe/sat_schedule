@@ -10,6 +10,7 @@ import { nameOf, otherNames, matchText, warningOf, eventAt, orderTx, pickTx } fr
 import { antennaAdvice } from './advice.js';
 import { kindName, lastHeard, expectBox } from './info.js';
 import { storyBox, summary, useOf } from './story.js';
+import { alertButton, alertForm } from './alerts.js';
 import { entryOf } from './facts.js';
 import { skyPlot, dopplerPlot } from './plots.js';
 import { licence, GCAT, h, fill, time, inUtc, utcTime, utcDate, utcRange, day, stamp, span, ago, num, mhz, width, rateText, deg, compass, field, select, check } from './ui.js';
@@ -253,7 +254,7 @@ function passView([n, at]) {
   const age = (now() - epochMs(s.gp)) / 86400e3;
   tick = () => sky?.setNow(live(p) ? look(rec, obs, now()) : null);
   const out = [back, clocks(), h('header', { class: 'title' }, h('h1', {}, nameOf(s)), star(s)),
-    h('p', { class: 'sub' }, h('a', { href: `#/sat/${s.n}` }, t('sat.number', { n: s.n })), otherNames(s).map((x) => `, ${x}`)), withHistory(s, 'p', (x, at) => summary(s, x, at)), known(s)];
+    h('p', { class: 'sub' }, h('a', { href: `#/sat/${s.n}` }, t('sat.number', { n: s.n })), otherNames(s).map((x) => `, ${x}`)), withHistory(s, 'p', (x, at) => summary(s, x, at)), known(s), !p.always && alertButton(s, sync)];
   if (p.always) out.push(h('p', {}, t('always.at', { az: bearing(p.azAos) }), `, ${t('p.elevation')} ${deg(p.maxEl)}`));
   else {
     const o = overlaps(p);
@@ -374,19 +375,19 @@ function satView([n]) {
   const txs = s.tx?.length ? orderTx(s, env(), now()) : [];
   return [back, h('header', { class: 'title' }, h('h1', {}, nameOf(s)), star(s)),
     h('p', { class: 'sub' }, [...new Set([t('sat.number', { n: s.n }), ...otherNames(s), ...(s.alt || '').split(', ')])].filter((x) => x && x !== nameOf(s)).join(', ')), known(s),
-    withHistory(s, 'div', (x, at) => storyBox(s, x, at)), txs.length > 0 && expectBox(s, txs[0]),
+    s.gp && alertButton(s, sync), withHistory(s, 'div', (x, at) => storyBox(s, x, at)), txs.length > 0 && expectBox(s, txs[0]),
     h('h2', {}, t('sat.passes')), box,
     h('h2', {}, t('sat.tx')), txs.length ? [h('p', { class: 'hint' }, t('warn.active')), h('ul', { class: 'txs' }, txs.map((x) => h('li', { class: x.on ? '' : 'off' }, h('b', {}, x.hi ? `${mhz(x.f)} – ${mhz(x.hi)}` : mhz(centre(x))), h('span', {}, [x.m || t('unknown'), x.b && t('tx.baud', { b: num(x.b) }), t(x.on ? 'tx.on' : 'tx.off')].filter(Boolean).join(', ')), h('span', { class: 'p-kind' }, kindName(x)), h('span', {}, x.d), x.on && lastHeard(s, x) && h('span', { class: 'hint' }, lastHeard(s, x)), h('span', { class: 'hint' }, t('tx.updated', { date: x.up || '?' })))))] : h('p', { class: 'hint' }, t('tx.noneLong')),
     h('footer', { class: 'data' }, s.gp && h('p', {}, t('data.epoch', { age: ago(epochMs(s.gp)) })), s.sid && h('p', {}, h('a', { href: `https://db.satnogs.org/satellite/${encodeURIComponent(s.sid)}` }, t('sat.db'))))];
 }
 
 // ---------------------------------------------------------------- sync
-let stale = false; let form = null;
+let stale = false; let form = null; let alerts = null;
 const typing = () => !!document.activeElement?.closest('main input, main select, main form');
 const sync = createSync({
   store: syncStore, read: () => reread(), isSetUp: () => state.setup,
   apply: (patch) => { save(patch, true); stale = true; },
-  onStatus: () => { form?.refresh?.(); if (stale) refreshAfterSync(); },
+  onStatus: () => { form?.refresh?.(); alerts?.refresh(); if (stale) refreshAfterSync(); },
 });
 onSave((keys) => { if (keys.some((k) => SYNCED.includes(k) || k === 'setup')) sync.later(); });
 /** Shows values that arrived by sync, but never while the user is filling something in. */
@@ -422,6 +423,7 @@ function settingsView() {
   return [h('h1', {}, t('settings.title')), h('p', { class: 'hint' }, t('settings.saved')),
     STEPS.slice(0, 4).map((k) => h('section', { class: 'panel' }, h('h2', {}, t(`step.${k}`)), editors[k](changed))),
     h('section', { class: 'panel' }, h('h2', {}, t('sync.title')), form = syncForm(sync)),
+    h('section', { class: 'panel' }, h('h2', {}, t('alert.heading')), alerts = alertForm(sync, (x) => (db.byId.get(x) ? nameOf(db.byId.get(x)) : `#${x}`))),
     h('section', { class: 'panel' }, h('h2', {}, t('data.title')),
       h('table', { class: 'tab' }, h('tbody', {}, [['data.orbitsRow', 'gp'], ['data.radioRow', 'tx'], ['data.heardRow', 'ob']].filter(([, id]) => m.sources[id]).map(([k, id]) => h('tr', {}, h('th', { scope: 'row' }, t(k)), h('td', {}, h('a', { href: m.sources[id].url }, m.sources[id].name)), h('td', {}, `${stamp(Date.parse(m.sources[id].fetchedAt))}, ${ago(Date.parse(m.sources[id].fetchedAt))}`))))),
       h('p', { class: 'hint' }, t('data.refreshHint', { n: FRESH_MAX })), refresh, msg),

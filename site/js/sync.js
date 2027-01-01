@@ -4,7 +4,7 @@
 const API = 'https://api.github.com/gists';
 const FILE = 'sat-schedule-sync.json';
 const FORMAT = 1;
-const KEYS = ['rx', 'ant', 'sw', 'favs', 'presets', 'hours', 'minEl', 'onlyOk', 'onlyFav', 'txSel', 'ovr'];
+const KEYS = ['rx', 'ant', 'sw', 'favs', 'presets', 'hours', 'minEl', 'onlyOk', 'onlyFav', 'txSel', 'ovr', 'alerts', 'alertLead', 'alertMin'];
 const PLACE = ['loc', 'tz']; // only if the user agrees: a secret gist can be read by anyone with its link
 
 // ---------------------------------------------------------------- merging
@@ -37,7 +37,7 @@ export function merge(base, local, remote) {
     const b = base?.[k]; const r = remote[k]; const first = b === undefined;
     if (l === undefined || l === null) continue;
     if (r === undefined || r === null) out[k] = l;
-    else if (k === 'favs' || k === 'presets') out[k] = mergeSet(b, l, r);
+    else if (k === 'favs' || k === 'presets' || k === 'alerts') out[k] = mergeSet(b, l, r);
     else if (k === 'txSel' || k === 'ovr') out[k] = mergeMap(b, l, r, first);
     else out[k] = first || same(l, b) ? r : l;
   }
@@ -56,6 +56,7 @@ const CHECK = {
   ant: (x) => isMap(x) && str(x.type) && ranges(x.ranges),
   sw: (x) => isMap(x) && str(x.id) && str(x.kind) && str(x.name) && (x.modes === undefined || mapOf(x.modes, str)),
   favs: (x) => Array.isArray(x) && x.every((n) => Number.isInteger(n) && n > 0),
+  alerts: (x) => Array.isArray(x) && x.every((n) => Number.isInteger(n) && n > 0), alertLead: (x) => num(x, 1, 120), alertMin: (x) => num(x, 0, 89),
   presets: (x) => Array.isArray(x) && x.every(str),
   hours: (x) => num(x, 1, 240), minEl: (x) => num(x, 0, 89), onlyOk: (x) => typeof x === 'boolean', onlyFav: (x) => typeof x === 'boolean',
   txSel: (x) => mapOf(x, str), ovr: (x) => mapOf(x, (o) => mapOf(o, (v) => str(v) || num(v, 0, 1e12))),
@@ -163,7 +164,7 @@ export function createSync({ store, read, apply, isSetUp = () => true, onStatus 
     run, later,
     /** Send a waiting change now, e.g. when the page is being hidden. */
     flush: () => { if (timer) run(); },
-    info: () => ({ on: !!rec, status, at: rec?.at, url: rec?.url, place: !!rec?.place }),
+    info: () => ({ on: !!rec, status, at: rec?.at, url: rec?.url, id: rec?.id, place: !!rec?.place }),
     async connect(token, place) {
       put({ token, place });
       const s = await run();

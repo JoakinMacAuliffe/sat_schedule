@@ -4,7 +4,7 @@ const VERSION = 'dev';
 const SHELL = `sat-shell-${VERSION}`;
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'i18n/en.json',
-  'js/advice.js', 'js/antenna.js', 'js/app.js', 'js/data.js', 'js/expect.js', 'js/facts.js', 'js/i18n.js', 'js/info.js', 'js/orbit.js', 'js/overrides.js', 'js/places.js', 'js/plots.js', 'js/radio.js', 'js/setup.js', 'js/store.js', 'js/story.js', 'js/sync-form.js', 'js/sync.js', 'js/ui.js', 'js/worker.js',
+  'js/advice.js', 'js/alerts.js', 'js/antenna.js', 'js/app.js', 'js/data.js', 'js/expect.js', 'js/facts.js', 'js/i18n.js', 'js/info.js', 'js/orbit.js', 'js/overrides.js', 'js/places.js', 'js/plots.js', 'js/radio.js', 'js/setup.js', 'js/store.js', 'js/story.js', 'js/sync-form.js', 'js/sync.js', 'js/ui.js', 'js/worker.js',
   'config/antennas.json', 'config/decoders.json', 'config/receivers.json', 'config/satellites.json', 'config/software.json', 'vendor/satellite.js',
   'fonts/b612-latin-400-normal.woff2', 'fonts/b612-latin-700-normal.woff2', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
 ];

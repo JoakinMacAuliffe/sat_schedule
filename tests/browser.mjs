@@ -173,6 +173,20 @@ const flows = {
     assert.equal(await page.locator('.clocks b').count(), 1); assert.equal(await page.locator('.p-utc').count(), 0);
     return { ctx, page };
   },
+  async 'phone notifications: only for chosen satellites'() {
+    const gh = fakeGitHub('test-token'); const { ctx, page } = await open({ viewport: { width: 320, height: 640 }, serviceWorkers: 'block' }, seeded({ favs: [25544, 59051] }));
+    await ctx.route('https://api.github.com/**', async (r) => { const q = r.request(); const x = gh.handle(q.method(), q.url(), q.headers().authorization, q.postDataJSON()); await r.fulfill({ status: x.status, json: x.body, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } }); });
+    await page.locator('.hero').waitFor(); assert.deepEqual((await store(page)).alerts ?? [], []); // a star alone never notifies
+    await page.goto(`${base}#/sat/59051`); await page.getByRole('button', { name: 'Notify me before passes' }).click(); await page.getByText("They won't arrive until you finish the setup.", { exact: false }).waitFor(); assert.deepEqual((await store(page)).alerts, [59051]); await fits(page, 'notify button'); await shot(page, '25-notify', true);
+    await page.goto(`${base}#/settings`); await page.getByText('Set up your phone').click(); await page.getByText('First turn on', { exact: false }).waitFor();
+    await page.getByLabel(/GitHub token/).fill('test-token'); await page.getByRole('button', { name: 'Connect' }).click(); await page.getByRole('button', { name: 'Sync now' }).waitFor();
+    const begin = page.getByRole('button', { name: 'Start setup' }); if (!await begin.isVisible()) await page.getByText('Set up your phone').click(); await begin.click();
+    const secret = JSON.parse(await page.getByLabel('Secret text').inputValue()); assert.equal(secret.gist, gh.gists[0].id); assert.match(secret.topic, /^passes-[a-z2-9]{24}$/); assert.deepEqual(secret.loc, { lat: -33.45, lon: -70.67, alt: 570 }); assert.equal(await page.getByLabel('Channel name').inputValue(), secret.topic);
+    await page.getByLabel('Time before pass').selectOption('30'); for (let i = 0; gh.data().alertLead !== 30; i++) { assert.ok(i < 80, 'never synced'); await page.waitForTimeout(100); }
+    assert.deepEqual(gh.data().alerts, [59051]); assert.ok(!JSON.stringify(gh.gists).includes(secret.topic), 'the channel name is not synced'); await fits(page, 'notification settings'); await shot(page, '26-notify-settings', true);
+    await page.getByRole('button', { name: 'Stop notifying me about METEOR M2-4' }).click(); await page.getByText('No satellites switched on yet.', { exact: false }).waitFor(); assert.deepEqual((await store(page)).alerts, []);
+    page.errors = page.errors.filter((e) => !/registration blocked by Playwright/.test(e)); return { ctx, page };
+  },
   async 'only starred satellites'() {
     const { ctx, page } = await open({ viewport: { width: 320, height: 640 } }, seeded({ favs: [25544], minEl: 0 }));
     const names = () => page.locator('.pass strong').allInnerTexts(); const until = async (ok, what) => { for (let i = 0; !ok(new Set(await names())); i++) { assert.ok(i < 60, what); await page.waitForTimeout(100); } };
